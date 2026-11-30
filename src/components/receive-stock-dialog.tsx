@@ -10,9 +10,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { num, quantity } from "@/lib/format";
+import { num, peso, quantity } from "@/lib/format";
 import { businessDateISO } from "@/lib/dates";
 import { usePermissions } from "@/lib/permissions";
+import { receiptPricing } from "@/lib/receipt-costs";
 import { useAppStore } from "@/lib/store";
 import type { SessionUser } from "@/lib/api";
 import type { Product, ReorderRow } from "@/lib/types";
@@ -42,7 +43,7 @@ export function ReceiveStockDialog({
 
   return (
     <Dialog open={open && canReceiveStock} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Record delivery</DialogTitle>
           <DialogDescription>{product ? description : "Choose a product."}</DialogDescription>
@@ -77,6 +78,7 @@ function ReceiveStockForm({
   const timezone = useAppStore((s) => s.settings.timezone);
   const session = useAppStore((s) => s.session);
   const [qty, setQty] = useState("");
+  const [cost, setCost] = useState(() => String((currentProduct ?? product).unitCost));
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const retry = useRef<{
@@ -87,7 +89,16 @@ function ReceiveStockForm({
     product: Product;
   } | null>(null);
   const suggested = row?.reorderQty ?? 0;
-  const signature = JSON.stringify({ productId: product.id, qty: Number(qty) });
+  const purchaseUnitCost = cost.trim() ? Number(cost) : null;
+  let deliveryCost: number | null = null;
+  if (qty.trim() && Number(qty) > 0 && purchaseUnitCost !== null) {
+    try {
+      deliveryCost = receiptPricing(Number(qty), purchaseUnitCost).purchaseAmount;
+    } catch {
+      // Incomplete inputs have no cost preview; submit explains the validation error.
+    }
+  }
+  const signature = JSON.stringify({ productId: product.id, qty: Number(qty), purchaseUnitCost });
   const retrying = retry.current?.session === session && retry.current.signature === signature;
   const active = Boolean(currentProduct && currentProduct.isActive !== false);
 
@@ -96,6 +107,16 @@ function ReceiveStockForm({
     const n = Number(qty);
     if (!qty.trim() || !Number.isFinite(n) || n <= 0 || Number(n.toFixed(3)) !== n) {
       toast.error("Enter a positive quantity with no more than three decimal places.");
+      return;
+    }
+    if (purchaseUnitCost === null) {
+      toast.error("Enter the actual purchase cost per unit. Use 0 only for a free delivery.");
+      return;
+    }
+    try {
+      receiptPricing(n, purchaseUnitCost);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Enter a valid purchase cost.");
       return;
     }
     if (
@@ -125,6 +146,7 @@ function ReceiveStockForm({
       await receiveStock(product.id, n, {
         idempotencyKey: attempt.key,
         movementDate: attempt.movementDate,
+        purchaseUnitCost,
       });
       if (useAppStore.getState().session !== session) return;
       retry.current = null;
@@ -174,6 +196,36 @@ function ReceiveStockForm({
           disabled={saving}
           onChange={(e) => setQty(e.target.value)}
         />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="recv-cost">Purchase cost per {product.unit || "unit"} (PHP)</Label>
+        <Input
+          id="recv-cost"
+          type="number"
+          required
+          min={0}
+          step={0.0001}
+          value={cost}
+          disabled={saving}
+          onChange={(e) => setCost(e.target.value)}
+          aria-describedby="recv-cost-help"
+        />
+        <p id="recv-cost-help" className="text-xs text-muted">
+          Filled from your product's cost. Check and enter the actual supplier price for this
+          delivery.
+        </p>
+      </div>
+      <div className="rounded-xl border border-border bg-surface-2 p-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
+          <span>Restocking cost</span>
+          <span className="tabular-nums">
+            {deliveryCost === null ? "Enter quantity and cost" : peso(deliveryCost)}
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-muted">
+          This amount will be subtracted in the Sales report's After restocking total when you save
+          this delivery.
+        </p>
       </div>
       <Button type="submit" disabled={saving || !canReceiveStock || (!active && !retrying)}>
         Add to inventory

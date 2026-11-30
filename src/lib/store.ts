@@ -1,4 +1,5 @@
 import { salePricing } from "./sale-pricing";
+import { receiptPricing } from "./receipt-costs";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createSeedProducts, createSeedSales, defaultSettings } from "@/lib/data/seed";
@@ -53,7 +54,7 @@ type Store = {
   receiveStock: (
     productId: string,
     qty: number,
-    submission?: Pick<StockMovementInput, "idempotencyKey" | "movementDate">,
+    submission?: Pick<StockMovementInput, "idempotencyKey" | "movementDate" | "purchaseUnitCost">,
   ) => Promise<void>;
   recordStockMovement: (input: StockMovementInput) => Promise<void>;
   refreshInventoryMovements: () => Promise<void>;
@@ -313,10 +314,17 @@ export const useAppStore = create<Store>()(
           movementType: "receipt",
           quantityDelta: qty,
           idempotencyKey: submission?.idempotencyKey,
+          purchaseUnitCost: submission?.purchaseUnitCost,
         });
       },
       recordStockMovement: async (input) => {
         validateQuantity(Math.abs(input.quantityDelta));
+        if (input.movementType !== "receipt" && input.purchaseUnitCost != null)
+          throw new Error("Only deliveries can have a purchase cost.");
+        const pricing =
+          input.movementType === "receipt"
+            ? receiptPricing(input.quantityDelta, input.purchaseUnitCost)
+            : { purchaseUnitCost: null, purchaseAmount: null };
         const futureDated = input.movementDate > businessDateISO(get().settings.timezone);
         if (input.movementType === "write_off" || input.movementType === "adjustment") {
           requireOwner(get());
@@ -343,6 +351,7 @@ export const useAppStore = create<Store>()(
             movementType: input.movementType,
             quantityDelta: input.quantityDelta,
             note: input.note?.trim() || null,
+            purchaseUnitCost: pricing.purchaseUnitCost,
           });
           const retrying =
             !!input.idempotencyKey && submissions.get(input.idempotencyKey) === signature;
@@ -400,14 +409,17 @@ export const useAppStore = create<Store>()(
             p.id === input.productId ? { ...p, currentStock: balance } : p,
           ),
           inventoryMovements: [
-            demoMovement(
-              input.productId,
-              input.movementDate,
-              input.movementType,
-              input.quantityDelta,
-              balance,
-              input.note?.trim() || null,
-            ),
+            {
+              ...demoMovement(
+                input.productId,
+                input.movementDate,
+                input.movementType,
+                input.quantityDelta,
+                balance,
+                input.note?.trim() || null,
+              ),
+              ...pricing,
+            },
             ...get().inventoryMovements,
           ],
         });

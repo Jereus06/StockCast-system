@@ -11,7 +11,7 @@ const badgeVariants = cva(
         primary: "bg-primary/10 text-primary",
         danger: "bg-danger/10 text-danger",
         warning: "bg-warning/10 text-warning",
-        success: "bg-primary/10 text-primary",
+        success: "bg-success/10 text-success",
         outline: "border border-border text-muted",
       },
     },

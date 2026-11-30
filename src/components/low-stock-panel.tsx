@@ -1,3 +1,4 @@
+import { CategoryList } from "@/components/category-list";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CircleCheck, PackageMinus, Search, TriangleAlert, X } from "lucide-react";
@@ -83,7 +84,7 @@ export function LowStockPanel() {
           {stockRefreshError}
         </p>
       )}
-      <div className="relative flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-3xl bg-primary p-5 text-primary-foreground sm:p-7">
+      <div className="relative flex flex-wrap items-center justify-between gap-5 overflow-hidden motorshop-panel rounded-3xl bg-ink p-5 text-primary-foreground sm:p-7">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -right-14 size-80 rounded-full border border-white/10"
@@ -99,15 +100,15 @@ export function LowStockPanel() {
             <h2 className="font-display text-2xl font-medium tracking-tight sm:text-3xl">
               Low stock
             </h2>
-            <p className="mt-2 max-w-lg text-sm text-white/75">
-              See what needs attention, with empty shelves first.
+            <p className="mt-2 max-w-lg text-sm text-white/90">
+              See what needs attention in each category, with empty shelves first.
             </p>
           </div>
         </div>
         <Button
           asChild
           variant="outline"
-          className="relative gap-2 rounded-full border-white/20 bg-surface text-primary hover:bg-white focus-visible:ring-white/60"
+          className="relative gap-2 rounded-full border-white/20 bg-surface text-primary hover:bg-surface-2 focus-visible:ring-white/60"
         >
           <Link to="/restock">
             Open Restock <ArrowRight className="size-4" aria-hidden="true" />
@@ -124,14 +125,14 @@ export function LowStockPanel() {
             aria-pressed={filter === summary.value}
             onClick={() => setFilter(summary.value)}
             className={cn(
-              "min-w-0 rounded-2xl border bg-surface p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5",
+              "min-w-0 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5",
               filter === summary.value
-                ? "border-primary bg-primary/5"
-                : "border-border hover:bg-surface-2",
+                ? "border-primary bg-white shadow-sm"
+                : "border-border/70 bg-surface/85 backdrop-blur-sm hover:bg-surface/95",
             )}
           >
             <summary.icon className={cn("mb-3 size-5", summary.color)} aria-hidden="true" />
-            <p className="min-h-8 text-xs text-muted sm:min-h-0">{summary.label}</p>
+            <p className="min-h-8 text-xs text-fg sm:min-h-0">{summary.label}</p>
             <p
               className={cn("mt-1 text-3xl font-medium tabular", summary.color)}
               data-testid={`low-stock-${summary.value}-count`}
@@ -173,95 +174,107 @@ export function LowStockPanel() {
           </p>
         </div>
         {filtered.length ? (
-          <div className="record-scroll" tabIndex={0}>
-            <table aria-label="Low-stock products" className="w-full text-left text-sm">
-              <thead className="bg-surface-2/50 text-[11px] tracking-wide text-muted uppercase">
-                <tr>
-                  <th scope="col" className="px-5 py-3 font-medium sm:pl-6">
-                    Product
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-medium">
-                    SKU
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-center whitespace-nowrap font-medium">
-                    Current quantity
-                  </th>
-                  <th scope="col" className="py-3 pr-3 pl-4 font-medium">
-                    Unit
-                  </th>
-                  <th scope="col" className="px-5 py-3 text-center font-medium">
-                    Threshold
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-medium">
-                    Status
-                  </th>
-                  {canReceiveStock && (
-                    <th scope="col" className="px-5 py-3 font-medium">
-                      Action
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((alert) => (
-                  <tr
-                    key={alert.product.id}
-                    className="border-t border-border transition-colors hover:bg-surface-2/40"
-                  >
-                    <td className="px-5 py-4 sm:pl-6">
-                      <p className="min-w-36 font-medium">{alert.product.name}</p>
-                      <p className="mt-1 text-xs text-muted">{alert.product.category}</p>
-                    </td>
-                    <td className="px-3 py-4 text-xs whitespace-nowrap text-muted">
-                      {alert.product.sku}
-                    </td>
-                    <td
-                      className={cn(
-                        "px-4 py-4 text-center font-medium tabular",
-                        alert.status === "stockout" && "text-danger",
+          <CategoryList
+            items={filtered}
+            categoryFor={(item) => item.product.category}
+            resetKey={JSON.stringify([search, filter])}
+            label="Low-stock categories"
+          >
+            {(pageItems) => (
+              <div className="record-scroll category-scroll" tabIndex={0}>
+                <table aria-label="Low-stock products" className="w-full text-left text-sm">
+                  <thead className="bg-surface-2/50 text-[11px] tracking-wide text-muted uppercase">
+                    <tr>
+                      <th scope="col" className="px-5 py-3 font-medium sm:pl-6">
+                        Product
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-medium">
+                        SKU
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-center whitespace-nowrap font-medium"
+                      >
+                        Current quantity
+                      </th>
+                      <th scope="col" className="py-3 pr-3 pl-4 font-medium">
+                        Unit
+                      </th>
+                      <th scope="col" className="px-5 py-3 text-center font-medium">
+                        Threshold
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-medium">
+                        Status
+                      </th>
+                      {canReceiveStock && (
+                        <th scope="col" className="px-5 py-3 font-medium">
+                          Action
+                        </th>
                       )}
-                    >
-                      {quantity(alert.product.currentStock)}
-                    </td>
-                    <td className="py-4 pr-3 pl-4 whitespace-nowrap text-muted">
-                      {alert.product.unit}
-                    </td>
-                    <td className="px-5 py-4 text-center">
-                      <div className="flex items-baseline justify-center gap-2 whitespace-nowrap">
-                        <span className="font-medium tabular">{quantity(alert.threshold)}</span>
-                        <span className="text-muted">{alert.product.unit}</span>
-                      </div>
-                      <p className="mt-1 text-[11px] whitespace-nowrap text-muted">
-                        {alert.thresholdSource === "reorder_point"
-                          ? "Order more at this stock level"
-                          : "Minimum stock to keep"}
-                      </p>
-                    </td>
-                    <td className="px-3 py-4 whitespace-nowrap">
-                      <Badge variant={alert.status === "stockout" ? "danger" : "warning"}>
-                        {alert.status === "stockout" ? "Out of stock" : "Low stock"}
-                      </Badge>
-                    </td>
-                    {canReceiveStock && (
-                      <td className="px-5 py-4">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="whitespace-nowrap"
-                          onClick={() => {
-                            setDeliverySelection({ productId: alert.product.id, session });
-                            setDeliveryOpen(true);
-                          }}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageItems.map((alert) => (
+                      <tr
+                        key={alert.product.id}
+                        className="border-t border-border transition-colors hover:bg-surface-2/40"
+                      >
+                        <td className="px-5 py-4 sm:pl-6">
+                          <p className="min-w-36 font-medium">{alert.product.name}</p>
+                          <p className="mt-1 text-xs text-muted">{alert.product.category}</p>
+                        </td>
+                        <td className="px-3 py-4 text-xs whitespace-nowrap text-muted">
+                          {alert.product.sku}
+                        </td>
+                        <td
+                          className={cn(
+                            "px-4 py-4 text-center font-medium tabular",
+                            alert.status === "stockout" && "text-danger",
+                          )}
                         >
-                          Record delivery
-                        </Button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                          {quantity(alert.product.currentStock)}
+                        </td>
+                        <td className="py-4 pr-3 pl-4 whitespace-nowrap text-muted">
+                          {alert.product.unit}
+                        </td>
+                        <td className="px-5 py-4 text-center">
+                          <div className="flex items-baseline justify-center gap-2 whitespace-nowrap">
+                            <span className="font-medium tabular">{quantity(alert.threshold)}</span>
+                            <span className="text-muted">{alert.product.unit}</span>
+                          </div>
+                          <p className="mt-1 text-[11px] whitespace-nowrap text-muted">
+                            {alert.thresholdSource === "reorder_point"
+                              ? "Order more at this stock level"
+                              : "Minimum stock to keep"}
+                          </p>
+                        </td>
+                        <td className="px-3 py-4 whitespace-nowrap">
+                          <Badge variant={alert.status === "stockout" ? "danger" : "warning"}>
+                            {alert.status === "stockout" ? "Out of stock" : "Low stock"}
+                          </Badge>
+                        </td>
+                        {canReceiveStock && (
+                          <td className="px-5 py-4">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="whitespace-nowrap"
+                              onClick={() => {
+                                setDeliverySelection({ productId: alert.product.id, session });
+                                setDeliveryOpen(true);
+                              }}
+                            >
+                              Record delivery
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CategoryList>
         ) : (
           <div className="flex flex-col items-center px-5 py-12 text-center">
             <span

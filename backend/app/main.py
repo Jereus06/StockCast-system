@@ -447,6 +447,8 @@ def export_movements(
         "balance_after",
         "data_origin",
         "note",
+        "purchase_unit_cost",
+        "purchase_amount",
     ]
     return csv_response(
         "stockcast-inventory-movements.csv",

@@ -1,5 +1,31 @@
 # StockCast Python backend
 
+## Delivery cost history contract
+
+Apply additive migration [013_receipt_costs](db/migrations/013_receipt_costs.up.sql) before using
+the updated PostgreSQL API. It adds nullable `inventory_movements.purchase_unit_cost` and
+`purchase_amount`; existing migrations and historical values are preserved.
+
+`POST /api/v1/businesses/{businessId}/inventory-movements` accepts optional `purchaseUnitCost`
+only for positive `receipt` movements. It is nonnegative with at most four decimal places
+(`numeric(18,4)`). Omission or null means unknown; explicit zero means a free receipt.
+The server saves quantity times cost as `purchaseAmount` with exact Decimal multiplication
+(`numeric(36,7)`) in the same transaction as the stock change. Database constraints require paired
+cost/amount values, a positive receipt, and an amount matching the multiplication. The client
+delivery form requires a cost, while old API callers may still omit it. Costs participate in
+idempotency fingerprints; omitted-cost legacy retries retain their earlier fingerprint.
+
+Movement responses include `purchaseUnitCost` and `purchaseAmount` as decimal strings or null.
+Movement CSV exports add `purchase_unit_cost` and `purchase_amount`, blank when unknown.
+No historical receipts are backfilled from current catalog cost. The optional SQLite and browser
+demonstrations also preserve saved receipt costs. This does not change sale revenue, product
+catalog cost, forecast quantities, permissions, or existing stock transaction rules.
+
+The frontend's **After restocking** is saved sales revenue less receipt costs for matching dates
+and product/unit filters. Missing sales prices or receipt costs make that result unavailable.
+It is not a supplier payment ledger, cash balance, or net profit calculation. Source was reviewed
+only for this change; tests, migrations, builds, and restarts were not run at the owner's request.
+
 ## Price history contract
 
 Migration 012 adds `products.selling_price`, `sales.selling_price`, `sales.sales_amount`, and the

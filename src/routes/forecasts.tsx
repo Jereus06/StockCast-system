@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -5,6 +6,8 @@ import { toast } from "sonner";
 import { DemandChart, type ForecastChartType } from "@/components/demand-chart";
 import { DemandEvidence } from "@/components/demand-evidence";
 import { ForecastEvidenceBadge } from "@/components/forecast-evidence-badge";
+import { ForecastInsight } from "@/components/forecast-insight";
+import { OverallForecast } from "@/components/overall-forecast";
 import { IntervalEvidence } from "@/components/interval-evidence";
 import { useForecast } from "@/components/forecast-context";
 import { TrainingBanner } from "@/components/training-banner";
@@ -29,6 +32,8 @@ import type { Product } from "@/lib/types";
 
 export const Route = createFileRoute("/forecasts")({ component: ForecastsPage });
 
+const ALL_PRODUCTS = "__all_products__";
+
 function ForecastsPage() {
   const catalog = useAppStore((s) => s.products);
   const products = useMemo(
@@ -36,6 +41,7 @@ function ForecastsPage() {
     [catalog],
   );
   const mode = useAppStore((s) => s.dataMode);
+  const dataOrigin = useAppStore((s) => s.dataOrigin);
   const { canRefreshForecast } = usePermissions();
   const configuredMaWindow = useAppStore((s) => s.settings.maWindow);
   const configuredLimit = useAppStore((s) => s.settings.topNProducts);
@@ -70,18 +76,22 @@ function ForecastsPage() {
       : undefined;
   const [selection, setSelection] = useState({
     completedRunId,
-    productId: preferredProduct?.id ?? "",
+    productId: ALL_PRODUCTS,
   });
   const newCompletedRun =
     completedRunId !== undefined && completedRunId !== selection.completedRunId;
-  // A new completed run replaces the selection; polls and serve previews keep the user's choice.
+  // Keep the overall view across refreshes; individual views retain their ranked-run behavior.
+  const selectedId =
+    newCompletedRun && selection.productId !== ALL_PRODUCTS
+      ? (preferredProduct?.id ?? ALL_PRODUCTS)
+      : selection.productId;
   if (newCompletedRun) {
-    setSelection({ completedRunId, productId: preferredProduct?.id ?? "" });
+    setSelection({ completedRunId, productId: selectedId });
   }
-  const selected =
-    products.find(
-      (product) => product.id === (newCompletedRun ? preferredProduct?.id : selection.productId),
-    ) ?? preferredProduct;
+  const showOverall = selectedId === ALL_PRODUCTS;
+  const selected = showOverall
+    ? undefined
+    : (products.find((product) => product.id === selectedId) ?? preferredProduct);
   const forecast = selected ? result?.byProduct[selected.id] : undefined;
   const horizon = forecast ? savedForecastDays(forecast, result?.forecastHorizonDays) : 1;
   const grainView = forecast?.grain === "weekly" ? "weekly" : preferences.view;
@@ -100,7 +110,7 @@ function ForecastsPage() {
 
   return (
     <div className="page-enter mx-auto flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <header className="page-heading flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="font-display text-3xl font-medium tracking-tight">Sales forecasts</h1>
         </div>
@@ -118,7 +128,9 @@ function ForecastsPage() {
 
       <TrainingBanner />
       {!canRefreshForecast && !forecastScheduleMessage(mode, schedule) && (
-        <p className="text-sm text-muted">The owner can refresh forecasts after records change.</p>
+        <p className="page-note text-sm text-muted">
+          The owner can refresh forecasts after records change.
+        </p>
       )}
 
       <TopForecastProducts
@@ -130,107 +142,124 @@ function ForecastsPage() {
         demonstration={mode === "browser-demo"}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Chart options</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="forecast-grain">View</Label>
-              <Select
-                id="forecast-grain"
-                value={grainView}
-                disabled={forecast?.grain === "weekly"}
-                onChange={(event) => updateView({ view: event.target.value as ForecastView })}
-              >
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </Select>
+      {!showOverall && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Chart options</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="forecast-grain">View</Label>
+                <Select
+                  id="forecast-grain"
+                  value={grainView}
+                  disabled={forecast?.grain === "weekly"}
+                  onChange={(event) => updateView({ view: event.target.value as ForecastView })}
+                >
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </Select>
+              </div>
+              <label className="flex items-center gap-2 text-sm sm:pt-6">
+                <input
+                  type="checkbox"
+                  checked={compareModels}
+                  onChange={(event) => updateView({ compare: event.target.checked })}
+                />
+                Compare forecasting methods
+              </label>
             </div>
-            <label className="flex items-center gap-2 text-sm sm:pt-6">
-              <input
-                type="checkbox"
-                checked={compareModels}
-                onChange={(event) => updateView({ compare: event.target.checked })}
-              />
-              Compare forecasting methods
-            </label>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
-      <div className="relative z-30 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <p className="font-medium">{selected?.name ?? "No active products"}</p>
+      <div className="relative z-30 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 md:flex-row md:items-center md:justify-between">
+        <p className="font-medium">
+          {showOverall ? "All products" : (selected?.name ?? "No active products")}
+        </p>
         <ProductPicker
           products={products}
           selected={selected}
+          allSelected={showOverall}
           disabled={!products.length}
-          onChange={(productId) =>
-            setSelection({ completedRunId: selection.completedRunId, productId })
-          }
+          onChange={(productId) => setSelection({ completedRunId, productId })}
         />
       </div>
 
-      <section aria-label="Model scores" className="grid gap-3 md:grid-cols-3">
-        <Score
-          name="Ensemble"
-          mae={scores?.ensembleMae}
-          rmse={scores?.ensembleRmse}
-          winner={ready && winnerAvailable ? scores?.winner === "ensemble" : false}
-          note="Combines both forecasting methods"
-          ready={ready}
-        />
-        <Score
-          name="XGBoost"
-          mae={scores?.xgbMae}
-          rmse={scores?.xgbRmse}
-          winner={ready && winnerAvailable ? scores?.winner === "xgb" : false}
-          note={
-            mode === "api" ? "Learns patterns from past sales" : "Demonstration forecasting method"
-          }
-          ready={ready}
-        />
-        <Score
-          name="Moving Average"
-          mae={scores?.maMae}
-          rmse={scores?.maRmse}
-          winner={
-            ready && winnerAvailable ? scores?.winner === "ma" || scores?.winner === "rule" : false
-          }
-          note={maNote}
-          ready={ready}
-        />
-      </section>
+      {!showOverall && (
+        <section aria-label="Model scores" className="grid gap-3 md:grid-cols-3">
+          <Score
+            name="Ensemble"
+            mae={scores?.ensembleMae}
+            rmse={scores?.ensembleRmse}
+            winner={ready && winnerAvailable ? scores?.winner === "ensemble" : false}
+            note="Combines both forecasting methods"
+            ready={ready}
+          />
+          <Score
+            name="XGBoost"
+            mae={scores?.xgbMae}
+            rmse={scores?.xgbRmse}
+            winner={ready && winnerAvailable ? scores?.winner === "xgb" : false}
+            note={
+              mode === "api"
+                ? "Learns patterns from past sales"
+                : "Demonstration forecasting method"
+            }
+            ready={ready}
+          />
+          <Score
+            name="Moving Average"
+            mae={scores?.maMae}
+            rmse={scores?.maRmse}
+            winner={
+              ready && winnerAvailable
+                ? scores?.winner === "ma" || scores?.winner === "rule"
+                : false
+            }
+            note={maNote}
+            ready={ready}
+          />
+        </section>
+      )}
       {savedMaWindow !== undefined &&
         Number.isInteger(savedMaWindow) &&
         savedMaWindow > 0 &&
         savedMaWindow !== configuredMaWindow && (
-          <p className="text-sm text-muted" role="status">
+          <p className="page-note text-sm text-muted" role="status">
             These results use {savedMaWindow} days of sales. Refresh to use your new{" "}
             {configuredMaWindow}-day setting.
           </p>
         )}
       {mode === "api" && ready && selected && (
-        <p className="text-sm text-muted">
+        <p className="page-note text-sm text-muted">
           Average error shows how far estimates were from actual sales. Both error measures are in{" "}
           {selected.unit} per {forecast?.grain === "weekly" ? "week" : "day"}. Lower is better.
         </p>
       )}
 
-      {selected ? (
+      {showOverall ? (
+        <OverallForecast
+          products={products}
+          result={result}
+          mode={mode}
+          demonstration={dataOrigin === "demo"}
+          view={preferences.view}
+          compareModels={compareModels}
+          chartType={preferences.chartType}
+          onViewChange={(view) => updateView({ view })}
+          onCompareChange={(compare) => updateView({ compare })}
+          onChartTypeChange={(chartType) => updateView({ chartType })}
+          refreshAdvice={refreshAdvice}
+        />
+      ) : selected ? (
         <Card>
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <CardTitle>{selected?.name ?? "Product"}</CardTitle>
-              <CardDescription>
-                {!forecast
-                  ? "No forecast yet"
-                  : !Number.isFinite(forecast.dailyDemand) && forecast.fallbackReason
-                    ? "No current sales estimate. Review the sales records below."
-                    : `Expected daily sales: ${num(forecast.dailyDemand, 1)} ${selected.unit}`}
-              </CardDescription>
+              <CardDescription>Estimated sales and past results.</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="grid gap-1.5">
@@ -266,13 +295,13 @@ function ForecastsPage() {
                 </button>
               </p>
             )}
-            {forecast && mode === "api" && (
-              <DemandEvidence
-                forecast={forecast}
-                unavailableReason={forecast.unavailableReason}
-                className="mb-4 space-y-1 text-sm text-muted"
-              />
-            )}
+            <ForecastInsight
+              forecast={forecast}
+              unit={selected.unit}
+              mode={mode}
+              demonstration={dataOrigin === "demo"}
+              refreshAdvice={refreshAdvice}
+            />
             {ready ? (
               <DemandChart
                 points={chartPoints}
@@ -333,94 +362,109 @@ function ForecastsPage() {
             onChange={(event) => setErrorSearch(event.target.value)}
           />
         </CardHeader>
-        <CardContent className="record-scroll" tabIndex={0}>
-          {!ready ? (
-            <Skeleton className="h-48 w-full" />
-          ) : (
-            <table
-              aria-label="Past forecast errors by product"
-              className="w-full min-w-[84rem] table-fixed text-left text-sm"
-            >
-              <colgroup>
-                <col className="w-[17%]" />
-                <col className="w-[8%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[13%]" />
-                <col className="w-1/4" />
-                <col className="w-[16%]" />
-              </colgroup>
-              <thead className="text-xs tracking-wide text-muted uppercase">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Product
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-center font-medium">
-                    Sales days
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-center font-medium">
-                    Moving Average error
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-center font-medium">
-                    XGBoost error
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-center font-medium">
-                    Ensemble error
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Recommended method
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Past results
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Sales range
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {products
-                  .filter((p) =>
-                    `${p.name} ${p.sku}`.toLowerCase().includes(errorSearch.trim().toLowerCase()),
-                  )
-                  .map((p) => {
-                    const f = result?.byProduct[p.id];
-                    if (!f) return null;
-                    return (
-                      <tr key={p.id} className="border-t border-border">
-                        <td className="px-4 py-3 [overflow-wrap:anywhere]">{p.name}</td>
-                        <td className="px-4 py-3 text-center tabular">{num(f.nonzeroCount)}</td>
-                        <td className="px-4 py-3 text-center tabular">{metric(f.maMae)}</td>
-                        <td className="px-4 py-3 text-center tabular">{metric(f.xgbMae)}</td>
-                        <td className="px-4 py-3 text-center tabular">{metric(f.ensembleMae)}</td>
-                        <td className="px-4 py-3">
-                          <Badge variant={f.trainedWithMl ? "primary" : "default"}>
-                            {modelLabel(f.method)}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3">
-                          {mode === "api" ? (
-                            <DemandEvidence forecast={f} unavailableReason={f.unavailableReason} />
-                          ) : (
-                            <span className="text-xs text-muted">Synthetic demonstration</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-muted">
-                          {intervalAvailability(f, mode)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
-          )}
-          {ready &&
-            !products.some(
-              (p) =>
-                result?.byProduct[p.id] &&
+        <CardContent>
+          <PaginatedList
+            items={products
+              .filter((p) =>
                 `${p.name} ${p.sku}`.toLowerCase().includes(errorSearch.trim().toLowerCase()),
-            ) && <p className="pt-3 text-sm text-muted">No products match your search.</p>}
+              )
+              .filter((product) => Boolean(result?.byProduct[product.id]))}
+            resetKey={errorSearch}
+            itemLabel="products"
+          >
+            {(pageItems) => (
+              <div className="record-scroll" tabIndex={0}>
+                {!ready ? (
+                  <Skeleton className="h-48 w-full" />
+                ) : (
+                  <table
+                    aria-label="Past forecast errors by product"
+                    className="w-full min-w-[84rem] table-fixed text-left text-sm"
+                  >
+                    <colgroup>
+                      <col className="w-[17%]" />
+                      <col className="w-[8%]" />
+                      <col className="w-[7%]" />
+                      <col className="w-[7%]" />
+                      <col className="w-[7%]" />
+                      <col className="w-[13%]" />
+                      <col className="w-1/4" />
+                      <col className="w-[16%]" />
+                    </colgroup>
+                    <thead className="text-xs tracking-wide text-muted uppercase">
+                      <tr>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Product
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-center font-medium">
+                          Sales days
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-center font-medium">
+                          Moving Average error
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-center font-medium">
+                          XGBoost error
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-center font-medium">
+                          Ensemble error
+                        </th>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Recommended method
+                        </th>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Past results
+                        </th>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Sales range
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pageItems.map((p) => {
+                        const f = result?.byProduct[p.id];
+                        if (!f) return null;
+                        return (
+                          <tr key={p.id} className="border-t border-border">
+                            <td className="px-4 py-3 [overflow-wrap:anywhere]">{p.name}</td>
+                            <td className="px-4 py-3 text-center tabular">{num(f.nonzeroCount)}</td>
+                            <td className="px-4 py-3 text-center tabular">{metric(f.maMae)}</td>
+                            <td className="px-4 py-3 text-center tabular">{metric(f.xgbMae)}</td>
+                            <td className="px-4 py-3 text-center tabular">
+                              {metric(f.ensembleMae)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Badge variant={f.trainedWithMl ? "primary" : "default"}>
+                                {modelLabel(f.method)}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-3">
+                              {mode === "api" ? (
+                                <DemandEvidence
+                                  forecast={f}
+                                  unavailableReason={f.unavailableReason}
+                                />
+                              ) : (
+                                <span className="text-xs text-muted">Synthetic demonstration</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-muted">
+                              {intervalAvailability(f, mode)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+                {ready &&
+                  !products.some(
+                    (p) =>
+                      result?.byProduct[p.id] &&
+                      `${p.name} ${p.sku}`.toLowerCase().includes(errorSearch.trim().toLowerCase()),
+                  ) && <p className="pt-3 text-sm text-muted">No products match your search.</p>}
+              </div>
+            )}
+          </PaginatedList>
         </CardContent>
       </Card>
     </div>
@@ -430,11 +474,13 @@ function ForecastsPage() {
 function ProductPicker({
   products,
   selected,
+  allSelected,
   disabled,
   onChange,
 }: {
   products: Product[];
   selected?: Product;
+  allSelected: boolean;
   disabled?: boolean;
   onChange: (productId: string) => void;
 }) {
@@ -454,11 +500,14 @@ function ProductPicker({
         type="button"
         className="flex h-11 w-full items-center justify-between rounded-lg border border-border bg-surface px-3 text-left text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50"
         aria-haspopup="listbox"
+        aria-label="Choose all products or one product to forecast"
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="truncate">{selected?.name ?? "No active products"}</span>
+        <span className="truncate">
+          {allSelected ? "All products" : (selected?.name ?? "No active products")}
+        </span>
         <ChevronDown className="ml-2 size-4 shrink-0" aria-hidden="true" />
       </button>
       {open && (
@@ -470,28 +519,53 @@ function ProductPicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <div className="mt-2 max-h-60 overflow-y-auto" role="listbox">
-            {visibleProducts.length ? (
-              visibleProducts.map((product) => (
+          <PaginatedList items={visibleProducts} resetKey={query} itemLabel="products">
+            {(pageItems) => (
+              <div
+                data-page-scroll
+                className="mt-2 max-h-60 overflow-y-auto"
+                role="listbox"
+                aria-label="Forecast products"
+              >
                 <button
                   type="button"
                   role="option"
-                  aria-selected={product.id === selected?.id}
-                  key={product.id}
-                  className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2 aria-selected:bg-surface-2"
+                  aria-selected={allSelected}
+                  className="mb-1 block w-full rounded-md border-b border-border px-3 py-2 text-left text-sm font-medium hover:bg-surface-2 aria-selected:bg-surface-2"
                   onClick={() => {
-                    onChange(product.id);
+                    onChange(ALL_PRODUCTS);
                     setQuery("");
                     setOpen(false);
                   }}
                 >
-                  {product.name}
+                  All products
+                  <span className="mt-0.5 block text-xs font-normal text-muted">
+                    Combined forecast by counting unit
+                  </span>
                 </button>
-              ))
-            ) : (
-              <p className="px-3 py-2 text-sm text-muted">No products match your search.</p>
+                {visibleProducts.length ? (
+                  pageItems.map((product) => (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={product.id === selected?.id}
+                      key={product.id}
+                      className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2 aria-selected:bg-surface-2"
+                      onClick={() => {
+                        onChange(product.id);
+                        setQuery("");
+                        setOpen(false);
+                      }}
+                    >
+                      {product.name}
+                    </button>
+                  ))
+                ) : (
+                  <p className="px-3 py-2 text-sm text-muted">No products match your search.</p>
+                )}
+              </div>
             )}
-          </div>
+          </PaginatedList>
         </div>
       )}
     </div>

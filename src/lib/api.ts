@@ -51,9 +51,14 @@ type ApiSale = {
   quantity: string;
   source?: Sale["source"];
 };
-type ApiMovement = Omit<InventoryMovement, "quantityDelta" | "balanceAfter"> & {
+type ApiMovement = Omit<
+  InventoryMovement,
+  "quantityDelta" | "balanceAfter" | "purchaseUnitCost" | "purchaseAmount"
+> & {
   quantityDelta: string;
   balanceAfter: string;
+  purchaseUnitCost?: string | null;
+  purchaseAmount?: string | null;
 };
 
 export type SessionUser = {
@@ -361,6 +366,9 @@ export const api = {
           movementType: input.movementType,
           quantityDelta: String(input.quantityDelta),
           note: input.note?.trim() || null,
+          ...(input.purchaseUnitCost != null
+            ? { purchaseUnitCost: String(input.purchaseUnitCost) }
+            : {}),
         },
       }),
     ),
@@ -475,6 +483,8 @@ function toMovement(value: ApiMovement): InventoryMovement {
     ...value,
     quantityDelta: Number(value.quantityDelta),
     balanceAfter: Number(value.balanceAfter),
+    purchaseUnitCost: value.purchaseUnitCost == null ? null : Number(value.purchaseUnitCost),
+    purchaseAmount: value.purchaseAmount == null ? null : Number(value.purchaseAmount),
   };
 }
 async function allPages<T>(path: string): Promise<T[]> {

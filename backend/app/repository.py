@@ -20,6 +20,7 @@ from .data_quality import (
 )
 from .inventory import calculate_reorder
 from .schemas import (
+    purchase_amount,
     sale_amount,
     BusinessUpdate,
     DataQualityDelete,
@@ -689,6 +690,8 @@ class Repository:
             raise HTTPException(409, "Receipt and return quantities must increase stock")
         if data.movement_type == "write_off" and data.quantity_delta > 0:
             raise HTTPException(409, "Write-off quantity must decrease stock")
+        cost = data.purchase_unit_cost
+        amount = purchase_amount(data.quantity_delta, cost) if cost is not None else None
         with self.conn.transaction():
             self.conn.execute(
                 "SELECT id FROM businesses WHERE id=%s FOR NO KEY UPDATE",
@@ -711,8 +714,8 @@ class Repository:
             row = self.conn.execute(
                 """INSERT INTO inventory_movements
                 (business_id,product_id,movement_date,movement_type,quantity_delta,balance_after,
-                 data_origin,note,recorded_by)
-                SELECT %s,%s,%s,%s,%s,%s,data_origin,%s,%s FROM businesses WHERE id=%s RETURNING *""",
+                 data_origin,note,recorded_by,purchase_unit_cost,purchase_amount)
+                SELECT %s,%s,%s,%s,%s,%s,data_origin,%s,%s,%s,%s FROM businesses WHERE id=%s RETURNING *""",
                 (
                     principal.business_id,
                     data.product_id,
@@ -722,6 +725,8 @@ class Repository:
                     balance,
                     data.note,
                     principal.user_id,
+                    cost,
+                    amount,
                     principal.business_id,
                 ),
             ).fetchone()
@@ -883,7 +888,7 @@ class Repository:
     def export_movements(self, business_id: str, from_date=None, to_date=None):
         return self.conn.execute(
             """SELECT m.id,p.sku,m.movement_date,m.movement_type,m.quantity_delta,
-                      m.balance_after,m.data_origin,m.note
+                      m.balance_after,m.data_origin,m.note,m.purchase_unit_cost,m.purchase_amount
                FROM inventory_movements m
                JOIN products p ON p.business_id=m.business_id AND p.id=m.product_id
                WHERE m.business_id=%s
@@ -1688,6 +1693,8 @@ class Repository:
             "movementType": row["movement_type"],
             "quantityDelta": decimal_text(row["quantity_delta"]),
             "balanceAfter": decimal_text(row["balance_after"]),
+            "purchaseUnitCost": decimal_text(row["purchase_unit_cost"]) if row.get("purchase_unit_cost") is not None else None,
+            "purchaseAmount": decimal_text(row["purchase_amount"]) if row.get("purchase_amount") is not None else None,
             "dataOrigin": row["data_origin"],
             "saleId": str(row["sale_id"]) if row["sale_id"] else None,
             "note": row["note"],

@@ -46,6 +46,9 @@ export type InventoryMovement = {
   movementType: "opening_balance" | "sale" | "receipt" | "return" | "write_off" | "adjustment";
   quantityDelta: number;
   balanceAfter: number;
+  /** Purchase price saved with a delivery; absent on older records and other movements. */
+  purchaseUnitCost?: number | null;
+  purchaseAmount?: number | null;
   dataOrigin: "demo" | "partner";
   saleId: string | null;
   note: string | null;
@@ -58,6 +61,7 @@ export type StockMovementInput = {
   movementType: "receipt" | "return" | "write_off" | "adjustment";
   quantityDelta: number;
   note?: string;
+  purchaseUnitCost?: number | null;
   idempotencyKey?: string;
 };
 

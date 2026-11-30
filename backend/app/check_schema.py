@@ -58,6 +58,9 @@ def check_schema() -> None:
         "quantity_delta numeric",
         "xgboost_verified boolean NOT NULL DEFAULT false",
         "ALTER TABLE sales ADD COLUMN voided_at timestamptz",
+        "ALTER TABLE inventory_movements ADD COLUMN purchase_unit_cost numeric(18,4)",
+        "ALTER TABLE inventory_movements ADD COLUMN purchase_amount numeric(36,7)",
+        "purchase_amount = quantity_delta * purchase_unit_cost",
     )
     for contract in required:
         if contract not in up:

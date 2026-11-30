@@ -1,8 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Package, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { quantity } from "@/lib/format";
 import type { Product } from "@/lib/types";
+
+const PAGE_SIZE = 20;
 
 export function SaleProductPicker({
   id = "sale-product",
@@ -27,6 +30,7 @@ export function SaleProductPicker({
   const search = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
   const [highlightedId, setHighlightedId] = useState(value);
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const choices = useMemo(
@@ -43,20 +47,39 @@ export function SaleProductPicker({
     [products, normalizedQuery],
   );
   const selected = products.find((product) => product.id === value) ?? selectedProduct;
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(choices.length / PAGE_SIZE) - 1));
+  if (page !== currentPage) setPage(currentPage);
+  const pageStart = currentPage * PAGE_SIZE;
+  const pageChoices = choices.slice(pageStart, pageStart + PAGE_SIZE);
   const foundIndex = choices.findIndex((product) => product.id === highlightedId);
-  const highlightedIndex = foundIndex < 0 ? 0 : foundIndex;
+  const highlightedIndex =
+    foundIndex < pageStart || foundIndex >= pageStart + PAGE_SIZE ? pageStart : foundIndex;
   const expanded = open && !disabled;
   const activeOptionId = choices.length ? `${listId}-option-${highlightedIndex}` : undefined;
 
   function close(returnFocus = false) {
     setOpen(false);
     setQuery("");
+    setPage(0);
     if (returnFocus) trigger.current?.focus({ preventScroll: true });
   }
   function show(position: "selected" | "first" | "last" = "selected") {
     if (disabled) return;
     setQuery("");
     const activeProducts = products.filter((product) => product.isActive !== false);
+    const selectedIndex = activeProducts.findIndex((product) => product.id === value);
+    setPage(
+      Math.floor(
+        Math.max(
+          0,
+          position === "last"
+            ? activeProducts.length - 1
+            : position === "first"
+              ? 0
+              : selectedIndex,
+        ) / PAGE_SIZE,
+      ),
+    );
     setHighlightedId(
       position === "last"
         ? (activeProducts.at(-1)?.id ?? "")
@@ -77,6 +100,7 @@ export function SaleProductPicker({
       close(true);
       return;
     }
+    if ((event.target as HTMLElement).closest("[data-picker-pagination]")) return;
     if (!["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(event.key)) return;
     if ((event.key === "Home" || event.key === "End") && event.target === search.current) return;
     if (event.key === "Enter" && !expanded) return;
@@ -99,6 +123,7 @@ export function SaleProductPicker({
             ? Math.min(choices.length - 1, highlightedIndex + 1)
             : Math.max(0, highlightedIndex - 1);
     setHighlightedId(choices[nextIndex]?.id ?? "");
+    setPage(Math.floor(Math.max(0, nextIndex) / PAGE_SIZE));
   }
   useEffect(() => {
     if (!expanded) return;
@@ -108,6 +133,7 @@ export function SaleProductPicker({
       if (!container.current?.contains(event.target as Node)) {
         setOpen(false);
         setQuery("");
+        setPage(0);
       }
     }
     document.addEventListener("pointerdown", closeOutside, true);
@@ -183,6 +209,7 @@ export function SaleProductPicker({
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setHighlightedId("");
+                  setPage(0);
                 }}
               />
             </div>
@@ -197,16 +224,16 @@ export function SaleProductPicker({
             className="max-h-[min(30dvh,12.5rem)] overflow-y-auto p-1.5"
           >
             {choices.length ? (
-              choices.map((product, index) => (
+              pageChoices.map((product, index) => (
                 <button
                   type="button"
                   role="option"
-                  id={`${listId}-option-${index}`}
+                  id={`${listId}-option-${pageStart + index}`}
                   key={product.id}
                   data-product-id={product.id}
                   aria-selected={product.id === value}
                   tabIndex={-1}
-                  className={`flex w-full min-w-0 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${index === highlightedIndex ? "border-primary/20 bg-primary/10" : "border-transparent hover:bg-surface-2"}`}
+                  className={`flex w-full min-w-0 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${pageStart + index === highlightedIndex ? "border-primary/20 bg-primary/10" : "border-transparent hover:bg-surface-2"}`}
                   onPointerMove={() => setHighlightedId(product.id)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(product)}
@@ -240,6 +267,19 @@ export function SaleProductPicker({
                 <p className="mt-1 text-xs text-muted">Try another product name or SKU.</p>
               </div>
             )}
+          </div>
+          <div data-picker-pagination className="border-t border-border px-2.5">
+            <Pagination
+              page={currentPage}
+              pageSize={PAGE_SIZE}
+              totalItems={choices.length}
+              itemLabel="products"
+              onPageChange={(next) => {
+                setPage(next);
+                setHighlightedId(choices[next * PAGE_SIZE]?.id ?? "");
+                search.current?.focus({ preventScroll: true });
+              }}
+            />
           </div>
         </div>
       )}

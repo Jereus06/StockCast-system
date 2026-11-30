@@ -60,6 +60,16 @@ Open **User guide** in the header whenever you need help. The same guide is avai
 
 Use the sidebar on a laptop or the bottom navigation on a smaller screen.
 
+Long lists have **Previous** and **Next** below the scroll area. The displayed range shows which
+records are on the current page. Totals and charts still cover every matching record. Product
+categories have their own page controls; expand a category to browse its items.
+
+Choose the **notification bell** in the header for new recorded sales and current stock alerts.
+The badge counts unread notices; **Mark all read** clears that count. Sales recorded by you or
+your team appear as store records refresh while this page is open. Imported history does not
+create sale notices. The inbox keeps up to 100 sale notices for the open session and resets on
+reload or sign-out. Stock alerts show the latest available quantities and thresholds.
+
 | If you want to...                                              | Open this screen                                          |
 | -------------------------------------------------------------- | --------------------------------------------------------- |
 | See a summary of the store                                     | **Overview**                                              |
@@ -105,7 +115,7 @@ If there are no active products, ask the owner to add or activate one. If the qu
 
 **Where:** **Inventory > Low stock**.
 
-1. Review **All alerts**, **Out of stock**, and **Low stock**. Select a count card to filter the list. Out-of-stock products appear first, including products with no sales history.
+1. Review **All alerts**, **Out of stock**, and **Low stock**. Select a count card to filter the list, then expand a category. Out-of-stock products appear first within each category, including products with no sales history.
 2. Check each item's SKU, **Current quantity**, **Unit**, **Threshold**, and **Status**. A positive quantity at or below its threshold is **Low stock**; zero stock is **Out of stock**.
 3. Search by product name, SKU, or category. **Show all alerts** clears an unmatched search and the status filter.
 4. When goods actually arrive, choose **Record delivery** on the product and enter the delivered quantity. Owners and staff can record deliveries. Use **Open Restock** to review buying recommendations separately.
@@ -118,7 +128,7 @@ The threshold basis appears below its quantity. **Reorder point** uses current e
 
 1. Choose **Sales date** to open the calendar and select a day. **Today**, **Yesterday**, the arrow buttons, and the weekday buttons give quick access to nearby dates. Dates follow the store's timezone.
 2. Read **Products sold**, **Sales records**, and **Quantity sold by unit**. Pieces, bottles, packs, and other counting units have separate totals.
-3. Check **What sold** for each item's sale date, product name, SKU, quantity, unit, and number of sales records. Recorded and imported sales both use their sale date, including records beyond the Sales ledger's visible page.
+3. Expand a category in **What sold** for each item's sale date, product name, SKU, quantity, unit, and saved sales amount. Recorded and imported sales both use their sale date, including records beyond the Sales ledger's visible page. **Previous** and **Next** change the displayed rows without changing the summary totals.
 4. Use **Search products or SKU** to find an item by name or SKU. The list and summary totals follow your search. Choose **Clear search** to show all products again.
 5. For a longer period, choose **Date range**, then select **From date** and **To date**. Both dates are included, with separate rows for a product sold on different dates. Choose **Single day** to return to a day view.
 
@@ -164,11 +174,16 @@ If deletion fails, the dialog keeps the error visible so you can retry. If delet
 
 1. Find the product and choose **Record delivery**.
 2. Enter the **Quantity received**, using that product's counting unit.
-3. Check the quantity against the goods actually received.
-4. Choose **Add to inventory** and wait for confirmation.
-5. Check the new on-hand balance in **Products** and the receipt in **Stock movements**.
+3. Confirm the **Purchase cost per unit** against the supplier's actual price. The product's current cost is filled in for you; edit it if this delivery costs a different amount. Use zero only for a free delivery.
+4. Check the received quantity and the **Restocking cost** preview.
+5. Choose **Add to inventory** and wait for confirmation.
+6. Check the new on-hand balance in **Products** and the receipt and saved cost in **Stock movements**.
 
 **What changes:** the received quantity is added to current stock. A delivery of 10 units increases a balance of 17 to 27.
+
+The delivery also saves its purchase cost. **Sales report > After restocking** subtracts this cost
+from recorded sales revenue for the selected dates and products. Changing the catalog cost later
+does not change an earlier delivery's saved cost.
 
 Record a delivery after the goods arrive. A suggested reorder quantity does not place an order or add stock automatically. Enter the actual delivered quantity even if it differs from the suggestion. Deliveries can be recorded without a forecast or when the suggested quantity is zero. This form records the receipt for today and has no date picker.
 
@@ -240,6 +255,11 @@ Use one consistent counting unit for the product. For example, if the unit is pa
 Use your actual records for these values.
 
 ### Find or edit a product
+
+Expand the product's category. Use **Sort within categories** to choose **Stock: highest to lowest**,
+**Stock: lowest to highest**, or **Name: A to Z**. Use the page buttons below a category for more items.
+The **Least selling** inventory tab lets you choose **Least selling** or **Best selling**. It uses
+the same categories and ranks items within each category by total recorded quantity sold.
 
 1. Use **Search by product, SKU, or category** to find the item.
 2. Choose **Edit details**, change the relevant fields, and choose **Save details**.
@@ -406,6 +426,23 @@ price/amount precision. Revenue uses saved sale prices and amounts. Unpriced his
 of unpriced records. Inventory valuation and purchasing estimates still use unit cost. Voided sales
 are excluded; returns remain separate stock movements under the existing return policy.
 
+**After restocking** shows the deduction from sales: **Sales revenue − Restocking costs**.
+For example, recorded sales of PHP 10,000 and saved delivery costs of PHP 3,000 show PHP 7,000
+after restocking. The original Revenue total remains PHP 10,000. A negative result means the
+recorded delivery costs exceed recorded sales for that selection.
+
+The deduction uses the same dates and product/unit filters as the rest of the report. The default
+date range ends today, including deliveries recorded after the last sale; Single day starts at
+today. Only actual saved deliveries are deducted. Suggestions and stock count changes do not
+deduct money. This amount is not net profit or cash on hand: other expenses and payment timing
+are not included.
+
+Older deliveries without saved costs show **Cost not recorded** in the stock ledger. Known costs
+are marked incomplete when other delivery costs are missing, and **After restocking** stays
+unavailable if either sales prices or purchase costs are missing. Current catalog prices are
+never used to guess historical costs. **Refresh costs** reloads deliveries; they also reload when
+you reopen the report or return to its browser window.
+
 **Actual versus forecast** shows **Actually sold**, **Forecast quantity**, and the average daily
 error for each unit. Only products and dates with both actual sales and saved final-test estimates
 are compared. Open **How this was checked** for the number of daily comparisons, methods, MAE,
@@ -460,12 +497,37 @@ Exports are useful copies of business records. Ask the person managing the insta
 **Where:** **Forecasts**.
 
 1. Check the forecast status, notices, and displayed dates.
-2. The results dropdown opens the highest-ranked active product from the saved forecast. Choose another product to see its own results; a newly completed refresh returns to the saved top-ranked product.
-3. Read its expected daily sales, chart, and any notices about its records.
-4. Hover over the chart to inspect a date's available actual sales and predictions. Use **Chart options** to switch Daily, Weekly, or Monthly view and compare models. The forecast period is set in **Inventory > Account & settings**; save it and refresh forecasts to apply.
+2. The results dropdown opens **All products**. Choose a counting unit to see its combined forecast, or select an individual product to see its own results. All products stays selected after a refresh; an individual view returns to the saved top-ranked product when a new run completes.
+3. Read **Short insight**, the expected sales, displayed dates, and coverage notices. Overall totals combine only products with usable forecasts for the same dates.
+4. Hover over the chart to inspect a date's available actual sales and predictions. Use **Overall forecast options** (or **Chart options** for one product) to switch Daily, Weekly, or Monthly view and compare models. The forecast period is set in **Inventory > Account & settings**; save it and refresh forecasts to apply.
 5. Read the **MAE / RMSE** scores in the three method cards. MAE shows average error; RMSE gives more weight to larger mistakes. Lower is better. **Past forecast errors by product** shows every product's results below the chart.
 
 XGBoost requires sufficient usable training history and an eligible place within the configured ML product limit. A product can use Moving Average when those requirements are not met. **0 ML SKUs** means none currently qualifies for machine learning; it does not mean your products or recorded sales disappeared.
+
+### View the overall forecast
+
+Use **All products** in the **Forecasts** dropdown. Its counting-unit selector keeps pieces, sets,
+bottles, and other units separate. Older demonstrations with native weekly forecasts also keep
+weekly and daily source data in separate groups. Choose an individual product in the same dropdown
+to return to its detailed chart.
+
+The combined forecast adds each included product's recommended estimate for shared dates.
+**Expected sales** describes the combined quantity for the displayed period. Check the included
+product count: expired forecasts, changed records, missing predictions, and incompatible dates
+can leave a partial total. An unavailable product contributes no estimate, rather than zero sales.
+If there are no usable shared dates, the overall estimate is unavailable.
+
+**Compare forecasting methods** uses products with saved results for all three methods. Its
+product count may be smaller than the normal combined forecast. The three error cards compare
+the same products and past dates, after adding their actual sales and predictions for each date.
+These are errors of the combined total, not averages of individual product error scores. The
+comparison does not choose a new winning model. The chart explains which products and dates it
+covers; when comparison data is missing, the ordinary combined forecast remains available.
+
+Daily, Weekly, and Monthly views change how daily totals are displayed; saved weekly source
+forecasts stay weekly. Short insight explains coverage and next steps without inventing an overall
+confidence rating. Product prediction ranges are not added into an overall range. Demonstration
+data stays labeled as a sample.
 
 ### Find the Top products
 
@@ -556,7 +618,7 @@ Product comparisons use matching saved test records. If those records are incomp
 2. Check **Stock on hand**, **Expected daily sales**, **Order when stock reaches**, **Days stock may last**, and **Suggested order**.
 3. Compare the recommendation with the physical count, supplier lead time, and your store's purchasing needs.
 4. Arrange the purchase through your normal supplier process.
-5. When the goods arrive, choose **Record delivery** and enter the actual received quantity.
+5. When the goods arrive, choose **Record delivery**, enter the actual received quantity, and confirm the supplier's purchase cost per unit. Check the restocking cost before saving.
 
 **Order when stock reaches** allows for expected sales while waiting for the supplier, plus extra stock kept in reserve. Delivery time and reserve stock can be reviewed in **Inventory > Products**. Open **Forecast details** on a restock card to see past test errors and missing or excluded record counts. Warnings about unavailable estimates, limited testing, or records needing attention remain visible. A suggestion does not place an order or record a delivery. A dash in **Days stock may last** means expected sales are zero or unavailable. You can still record an actual delivery when a sales estimate is unavailable.
 

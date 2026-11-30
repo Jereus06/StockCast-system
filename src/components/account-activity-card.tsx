@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock3, LogIn, LogOut, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -229,15 +230,20 @@ function OwnerActivity({ session, timezone }: { session: SessionUser; timezone: 
               <span>Activity</span>
               <span>Date & time</span>
             </div>
-            <ul
-              aria-label="Sign-in activity entries"
-              tabIndex={0}
-              className="h-72 divide-y divide-border overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary sm:h-80"
-            >
-              {events.map((event) => (
-                <ActivityRow key={event.id} event={event} timezone={timezone} />
-              ))}
-            </ul>
+            <PaginatedList items={events} resetKey={queryKey} itemLabel="loaded events">
+              {(pageItems) => (
+                <ul
+                  data-page-scroll
+                  aria-label="Sign-in activity entries"
+                  tabIndex={0}
+                  className="h-72 divide-y divide-border overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary sm:h-80"
+                >
+                  {pageItems.map((event) => (
+                    <ActivityRow key={event.id} event={event} timezone={timezone} />
+                  ))}
+                </ul>
+              )}
+            </PaginatedList>
           </div>
         ) : !error ? (
           <div role="status" className="rounded-xl bg-surface-2 px-5 py-8 text-center">

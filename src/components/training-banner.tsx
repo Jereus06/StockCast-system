@@ -18,7 +18,10 @@ export function TrainingBanner() {
   return (
     <div className="flex flex-col gap-3">
       {expired && (
-        <p role="status" className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm">
+        <p
+          role="status"
+          className="rounded-xl border border-warning/30 bg-warning-surface p-4 text-sm"
+        >
           <strong>Forecast expired.</strong>{" "}
           {forecastThrough && `It covered dates through ${forecastThrough}. `}
           Restock suggestions need an updated forecast. Check recent sales, then {advice}. Reloading
@@ -26,7 +29,7 @@ export function TrainingBanner() {
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-danger/10 p-4 text-sm text-danger">
+        <p role="alert" className="rounded-xl bg-danger-surface p-4 text-sm text-danger">
           {error}
         </p>
       )}

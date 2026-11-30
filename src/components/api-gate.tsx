@@ -8,6 +8,8 @@ import {
 } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthCallbackNotice } from "@/components/auth-callback-notice";
+import { AuthLayout } from "@/components/auth-layout";
+import { BrandLogo } from "@/components/brand-logo";
 import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -280,7 +282,7 @@ export function ApiGate({ children }: { children: ReactNode }) {
     return (
       <main className="grid min-h-dvh place-items-center bg-bg p-6 text-fg">
         <div role="status" className="text-center">
-          <p className="font-display text-3xl italic">StockCast</p>
+          <BrandLogo />
           <p className="mt-3 text-sm text-muted">Connecting to your store...</p>
         </div>
       </main>
@@ -290,12 +292,12 @@ export function ApiGate({ children }: { children: ReactNode }) {
   const recovering = screen === "recovery" && !pending;
   const message = formError || error;
   return (
-    <main className="grid min-h-dvh place-items-center bg-surface-2 px-4 py-8 text-fg sm:p-8">
-      <div className="w-full max-w-md">
+    <AuthLayout>
+      <div className="w-full">
         <AuthCallbackNotice signedIn={false} />
-        <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+        <div className="bg-surface p-6 sm:p-8">
           <div className="mb-6">
-            <p className="font-display text-3xl italic tracking-tight">StockCast</p>
+            <BrandLogo />
           </div>
           {!pending && !recovering && (
             <div
@@ -632,7 +634,7 @@ export function ApiGate({ children }: { children: ReactNode }) {
           )}
         </div>
       </div>
-    </main>
+    </AuthLayout>
   );
 }
 
@@ -677,7 +679,7 @@ function TokenPasswordForm({
     }
   }
   return (
-    <main className="grid min-h-dvh place-items-center bg-surface-2 p-6 text-fg">
+    <AuthLayout>
       <form
         id={resetToken ? "reset-password-form" : "invitation-password-form"}
         name={resetToken ? "reset-password" : "invitation-password"}
@@ -687,9 +689,9 @@ function TokenPasswordForm({
         onChange={() => setMessage("")}
         aria-labelledby="token-password-title"
         aria-busy={busy}
-        className="grid w-full max-w-md gap-4 rounded-2xl border border-border bg-surface p-6"
+        className="grid w-full gap-4 bg-surface p-6 sm:p-8"
       >
-        <p className="font-display text-3xl italic tracking-tight">StockCast</p>
+        <BrandLogo />
         <h1 id="token-password-title" className="text-xl font-semibold">
           {completed
             ? resetToken
@@ -770,6 +772,6 @@ function TokenPasswordForm({
               : "Back to sign in"}
         </Button>
       </form>
-    </main>
+    </AuthLayout>
   );
 }

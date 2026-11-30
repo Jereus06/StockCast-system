@@ -41,7 +41,7 @@ function InventoryPage() {
   const session = useAppStore((s) => s.session);
   return (
     <div className="page-enter mx-auto flex max-w-6xl flex-col gap-6">
-      <header>
+      <header className="page-heading">
         <h1 className="font-display text-3xl font-medium tracking-tight">Inventory & records</h1>
       </header>
       <Tabs defaultValue="products">

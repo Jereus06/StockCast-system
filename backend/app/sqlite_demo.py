@@ -20,6 +20,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Resp
 from fastapi.middleware.cors import CORSMiddleware
 
 from .schemas import (
+    purchase_amount,
     sale_amount,
     MovementCreate,
     ProductCreate,
@@ -43,7 +44,7 @@ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,business_id TEXT NOT NULL,e
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,csrf_token_hash TEXT NOT NULL,expires_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY,business_id TEXT NOT NULL,sku TEXT NOT NULL,name TEXT NOT NULL,category TEXT NOT NULL,unit TEXT NOT NULL,current_stock TEXT NOT NULL,lead_time_days INTEGER NOT NULL,safety_stock TEXT NOT NULL,unit_cost TEXT NOT NULL,is_active INTEGER NOT NULL DEFAULT 1,UNIQUE(business_id,sku));
 CREATE TABLE IF NOT EXISTS sales(id TEXT PRIMARY KEY,business_id TEXT NOT NULL,product_id TEXT NOT NULL,sale_date TEXT NOT NULL,quantity TEXT NOT NULL,source TEXT NOT NULL DEFAULT 'manual',data_origin TEXT NOT NULL DEFAULT 'demo',recorded_by TEXT NOT NULL,voided_at TEXT);
-CREATE TABLE IF NOT EXISTS inventory_movements(id TEXT PRIMARY KEY,business_id TEXT NOT NULL,product_id TEXT NOT NULL,movement_date TEXT NOT NULL,movement_type TEXT NOT NULL,quantity_delta TEXT NOT NULL,balance_after TEXT NOT NULL,data_origin TEXT NOT NULL DEFAULT 'demo',sale_id TEXT,note TEXT,recorded_by TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS inventory_movements(id TEXT PRIMARY KEY,business_id TEXT NOT NULL,product_id TEXT NOT NULL,movement_date TEXT NOT NULL,movement_type TEXT NOT NULL,quantity_delta TEXT NOT NULL,balance_after TEXT NOT NULL,data_origin TEXT NOT NULL DEFAULT 'demo',sale_id TEXT,note TEXT,recorded_by TEXT NOT NULL,created_at TEXT NOT NULL,purchase_unit_cost TEXT,purchase_amount TEXT);
 CREATE TABLE IF NOT EXISTS business_settings(business_id TEXT PRIMARY KEY,moving_average_window INTEGER NOT NULL DEFAULT 7,forecast_horizon_days INTEGER NOT NULL DEFAULT 14,target_cover_days INTEGER NOT NULL DEFAULT 7,minimum_history_weeks INTEGER NOT NULL DEFAULT 8,minimum_nonzero_days INTEGER NOT NULL DEFAULT 100,top_n_products INTEGER NOT NULL DEFAULT 8,cv_folds INTEGER NOT NULL DEFAULT 3,timezone TEXT NOT NULL DEFAULT 'Asia/Manila');
 CREATE TABLE IF NOT EXISTS idempotency_keys(
     id TEXT PRIMARY KEY,
@@ -76,11 +77,33 @@ def initialize() -> None:
         # Preserve files created by earlier explicit SQLite demonstrations.
         if "voided_at" not in {row["name"] for row in conn.execute("PRAGMA table_info(sales)")}:
             conn.execute("ALTER TABLE sales ADD COLUMN voided_at TEXT")
-        for table, columns in {"products": ["selling_price", "brand", "model", "variant"], "sales": ["selling_price", "sales_amount"]}.items():
+        for table, columns in {
+            "products": ["selling_price", "brand", "model", "variant"],
+            "sales": ["selling_price", "sales_amount"],
+            "inventory_movements": ["purchase_unit_cost", "purchase_amount"],
+        }.items():
             existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
             for column in columns:
                 if column not in existing:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+        # Keep old demo files intact while requiring paired costs on positive
+        # receipts. Exact multiplication is performed with Decimal in the API.
+        for event in ("INSERT", "UPDATE"):
+            conn.executescript(f"""
+                CREATE TRIGGER IF NOT EXISTS receipt_cost_{event.lower()}
+                BEFORE {event} ON inventory_movements
+                WHEN NOT (
+                    (NEW.purchase_unit_cost IS NULL AND NEW.purchase_amount IS NULL) OR
+                    (NEW.purchase_unit_cost IS NOT NULL AND NEW.purchase_amount IS NOT NULL
+                     AND NEW.movement_type = 'receipt'
+                     AND CAST(NEW.quantity_delta AS NUMERIC) > 0
+                     AND CAST(NEW.purchase_unit_cost AS NUMERIC) >= 0
+                     AND CAST(NEW.purchase_amount AS NUMERIC) >= 0)
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'Purchase costs require a positive receipt');
+                END;
+            """)
         conn.execute(
             "INSERT OR IGNORE INTO businesses VALUES(?,?,?)",
             (DEMO_BUSINESS_ID, "StockCast SQLite Demo", "demo"),
@@ -347,7 +370,10 @@ def create_product(
         )
         if data.current_stock:
             conn.execute(
-                "INSERT INTO inventory_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                """INSERT INTO inventory_movements
+                (id,business_id,product_id,movement_date,movement_type,quantity_delta,
+                 balance_after,data_origin,sale_id,note,recorded_by,created_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     str(uuid4()),
                     business_id,
@@ -458,7 +484,10 @@ def record_sale(
             (decimal_text(balance), str(data.product_id)),
         )
         conn.execute(
-            "INSERT INTO inventory_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            """INSERT INTO inventory_movements
+            (id,business_id,product_id,movement_date,movement_type,quantity_delta,
+             balance_after,data_origin,sale_id,note,recorded_by,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 str(uuid4()),
                 business_id,
@@ -565,7 +594,10 @@ def delete_sale(
             (decimal_text(balance), business_id, sale["product_id"]),
         )
         conn.execute(
-            "INSERT INTO inventory_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            """INSERT INTO inventory_movements
+            (id,business_id,product_id,movement_date,movement_type,quantity_delta,
+             balance_after,data_origin,sale_id,note,recorded_by,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
             (str(uuid4()), business_id, sale["product_id"],
              str(datetime.now(ZoneInfo(timezone)).date()), "adjustment", decimal_text(quantity),
              decimal_text(balance), sale["data_origin"], None,
@@ -593,12 +625,14 @@ def movement(
     member(business_id, user)
     if data.movement_type in {"adjustment", "write_off"} and user.role != "owner":
         raise HTTPException(403, "Owner role required")
-    if data.movement_type not in {"receipt", "return", "write_off", "adjustment"}:
-        raise HTTPException(422, "Invalid movement type")
+    if data.movement_type not in {"receipt", "return", "write_off", "adjustment"} or data.quantity_delta == 0:
+        raise HTTPException(422, "Invalid movement type or quantity")
     if data.movement_type in {"receipt", "return"} and data.quantity_delta < 0:
         raise HTTPException(409, "Receipt and return quantities must increase stock")
     if data.movement_type == "write_off" and data.quantity_delta > 0:
         raise HTTPException(409, "Write-off quantity must decrease stock")
+    cost = data.purchase_unit_cost
+    amount = purchase_amount(data.quantity_delta, cost) if cost is not None else None
 
     def apply_movement():
         timezone = conn.execute(
@@ -622,7 +656,11 @@ def movement(
             (decimal_text(balance), str(data.product_id)),
         )
         conn.execute(
-            "INSERT INTO inventory_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            """INSERT INTO inventory_movements
+            (id,business_id,product_id,movement_date,movement_type,quantity_delta,
+             balance_after,data_origin,sale_id,note,recorded_by,created_at,
+             purchase_unit_cost,purchase_amount)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 movement_id,
                 business_id,
@@ -636,6 +674,8 @@ def movement(
                 data.note,
                 user.user_id,
                 now,
+                decimal_text(cost) if cost is not None else None,
+                decimal_text(amount) if amount is not None else None,
             ),
         )
         return {
@@ -646,6 +686,8 @@ def movement(
             "movementType": data.movement_type,
             "quantityDelta": decimal_text(data.quantity_delta),
             "balanceAfter": decimal_text(balance),
+            "purchaseUnitCost": decimal_text(cost) if cost is not None else None,
+            "purchaseAmount": decimal_text(amount) if amount is not None else None,
             "dataOrigin": "demo",
             "saleId": None,
             "note": data.note,
@@ -682,6 +724,8 @@ def movements(
                 "movementType": r["movement_type"],
                 "quantityDelta": r["quantity_delta"],
                 "balanceAfter": r["balance_after"],
+                "purchaseUnitCost": r["purchase_unit_cost"],
+                "purchaseAmount": r["purchase_amount"],
                 "dataOrigin": "demo",
                 "saleId": r["sale_id"],
                 "note": r["note"],

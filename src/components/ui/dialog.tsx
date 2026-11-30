@@ -34,7 +34,7 @@ function DialogContent({
       <DialogPrimitive.Content
         className={cn(
           "fixed top-1/2 left-1/2 z-50 w-[min(100%-1.5rem,32rem)] -translate-x-1/2 -translate-y-1/2",
-          "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-fg shadow-[0_24px_80px_-24px_rgba(20,48,35,0.4)] sm:p-6",
+          "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-fg shadow-[0_24px_80px_-24px_rgba(32,36,38,0.4)] sm:p-6",
           className,
         )}
         {...props}

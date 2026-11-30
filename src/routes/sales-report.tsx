@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
@@ -19,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SalesReportChart } from "@/components/sales-report-chart";
 import { ReportForecastPanels } from "@/components/report-forecast-panels";
+import { RestockingSummary } from "@/components/restocking-summary";
 import type { ReportModel } from "@/lib/sales-forecast";
 import type { SalesReportChartType, SalesView } from "@/lib/sales-report-chart";
 import { useAppStore } from "@/lib/store";
@@ -38,24 +40,29 @@ function validReportDate(value: string) {
 function SalesReportPage() {
   const products = useAppStore((state) => state.products);
   const sales = useAppStore((state) => state.sales);
+  const movements = useAppStore((state) => state.inventoryMovements);
   const timezone = useAppStore((state) => state.settings.timezone);
   const today = businessDateISO(timezone);
   const { result: forecastResult } = useForecast();
   const dates = useMemo(
     () =>
-      sales
-        .map((sale) => sale.date)
+      [
+        ...sales.map((sale) => sale.date),
+        ...movements
+          .filter((movement) => movement.movementType === "receipt")
+          .map((movement) => movement.movementDate),
+      ]
         .filter((date) => validReportDate(date) && date <= today)
         .sort(),
-    [sales, today],
+    [sales, movements, today],
   );
   const [dateMode, setDateMode] = useState<"day" | "range">("range");
   const [dayDraft, setDayDraft] = useState<string | null>(null);
   const [fromDraft, setFromDraft] = useState<string | null>(null);
   const [toDraft, setToDraft] = useState<string | null>(null);
-  const selectedDay = dayDraft ?? dates.at(-1) ?? today;
+  const selectedDay = dayDraft ?? today;
   const rangeFrom = fromDraft ?? dates[0] ?? today;
-  const rangeTo = toDraft ?? dates.at(-1) ?? today;
+  const rangeTo = toDraft ?? today;
   const from = dateMode === "day" ? selectedDay : rangeFrom;
   const to = dateMode === "day" ? selectedDay : rangeTo;
   const [productId, setProductId] = useState("all");
@@ -85,28 +92,33 @@ function SalesReportPage() {
       : a.unit.localeCompare(b.unit) || b.quantity - a.quantity,
   );
   const selectedProducts = products.filter((product) => selectedProductIds.has(product.id));
-  const revenueNote = summary.unpricedCount
-    ? `Incomplete: ${summary.unpricedCount} ${summary.unpricedCount === 1 ? "sale has" : "sales have"} no saved selling price`
-    : "Based on selling prices saved with each sale";
+  const recordedRevenue = summary.recordCount === 0 ? 0 : summary.totalAmount;
+  const revenueNote =
+    summary.recordCount === 0
+      ? "No sales recorded for these dates and products"
+      : summary.unpricedCount
+        ? `Incomplete: ${summary.unpricedCount} ${summary.unpricedCount === 1 ? "sale has" : "sales have"} no saved selling price`
+        : "Based on selling prices saved with each sale";
   const validRange = validReportDate(from) && validReportDate(to) && from <= to && to <= today;
 
   return (
     <div className="page-enter mx-auto flex max-w-6xl flex-col gap-6">
-      <header className="relative overflow-hidden rounded-3xl bg-primary px-5 py-6 text-primary-foreground sm:px-7 sm:py-7">
+      <header className="relative overflow-hidden motorshop-panel rounded-3xl bg-ink px-5 py-6 text-primary-foreground sm:px-7 sm:py-7">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -right-12 size-72 rounded-full border border-white/10"
         />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
-            <p className="mb-3 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/70 uppercase">
+            <p className="mb-3 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/90 uppercase">
               <FileText className="size-4" aria-hidden="true" /> Owner report
             </p>
             <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">
               Sales report
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-white/80">
-              See what sold and how much it earned, by date and product. Revenue is before expenses.
+            <p className="mt-2 text-sm leading-relaxed text-white/90">
+              See sales revenue, restocking costs, and the amount after restocking, by date and
+              product.
             </p>
           </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/90">
@@ -158,7 +170,7 @@ function SalesReportPage() {
         >
           {dateMode === "day" ? (
             <div className="grid gap-1.5">
-              <Label htmlFor="report-date">Sales date</Label>
+              <Label htmlFor="report-date">Report date</Label>
               <Input
                 id="report-date"
                 type="date"
@@ -249,7 +261,7 @@ function SalesReportPage() {
         <Card>
           <CardContent className="pt-6 text-sm text-muted">
             {dateMode === "day"
-              ? "Choose a valid sales date on or before today."
+              ? "Choose a valid report date on or before today."
               : "Choose a valid date range ending on or before today."}
           </CardContent>
         </Card>
@@ -261,13 +273,13 @@ function SalesReportPage() {
               icon={Package2}
               note={view === "quantity" ? "Each unit is counted separately" : revenueNote}
               totals={view === "quantity" ? summary.totals : undefined}
-              value={view === "revenue" ? peso(summary.totalAmount) : undefined}
+              value={view === "revenue" ? peso(recordedRevenue) : undefined}
             />
             <Summary
               label={view === "quantity" ? "Revenue" : "Units sold"}
               icon={Wallet}
               totals={view === "revenue" ? summary.totals : undefined}
-              value={view === "quantity" ? peso(summary.totalAmount) : undefined}
+              value={view === "quantity" ? peso(recordedRevenue) : undefined}
               note={view === "quantity" ? revenueNote : "Each unit is counted separately"}
             />
             <Summary
@@ -277,6 +289,8 @@ function SalesReportPage() {
               note="Number of saved sales entries, not the number of customers"
             />
           </section>
+
+          <RestockingSummary sales={summary} productIds={selectedProductIds} from={from} to={to} />
 
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -340,62 +354,75 @@ function SalesReportPage() {
                 {revenueNote}.
               </CardDescription>
             </CardHeader>
-            <CardContent className="record-scroll" tabIndex={0}>
-              {productRanking.length ? (
-                <table
-                  aria-label="Product performance"
-                  className="w-full min-w-[42rem] table-fixed text-left text-sm"
-                >
-                  <colgroup>
-                    <col className="w-[46%]" />
-                    <col className="w-[18%]" />
-                    <col className="w-[22%]" />
-                    <col className="w-[14%]" />
-                  </colgroup>
-                  <thead className="text-xs tracking-wide text-muted uppercase">
-                    <tr>
-                      <th scope="col" className="px-4 py-3 font-medium">
-                        Product
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-center font-medium">
-                        Quantity sold
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-center font-medium">
-                        Revenue
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-center font-medium">
-                        Sales entries
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {productRanking.map((row) => (
-                      <tr key={row.productId} className="border-t border-border">
-                        <td className="px-4 py-3 [overflow-wrap:anywhere]">
-                          {row.name}
-                          {!row.isActive && " (Inactive)"}
-                          <span className="ml-2 text-xs text-muted">{row.sku}</span>
-                        </td>
-                        <td className="px-4 py-3 text-center tabular">
-                          {quantity(row.quantity)} {row.unit}
-                        </td>
-                        <td className="px-4 py-3 text-center tabular">
-                          {peso(row.totalAmount)}
-                          {row.unpricedCount > 0 && (
-                            <small className="block">
-                              Incomplete: {row.unpricedCount}{" "}
-                              {row.unpricedCount === 1 ? "sale has" : "sales have"} no saved price
-                            </small>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-center tabular">{num(row.recordCount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <p className="text-sm text-muted">No product sales match these filters.</p>
-              )}
+            <CardContent>
+              <PaginatedList
+                items={productRanking}
+                resetKey={JSON.stringify([from, to, productId, unit, view])}
+                itemLabel="products"
+              >
+                {(pageItems) => (
+                  <div className="record-scroll" tabIndex={0}>
+                    {productRanking.length ? (
+                      <table
+                        aria-label="Product performance"
+                        className="w-full min-w-[42rem] table-fixed text-left text-sm"
+                      >
+                        <colgroup>
+                          <col className="w-[46%]" />
+                          <col className="w-[18%]" />
+                          <col className="w-[22%]" />
+                          <col className="w-[14%]" />
+                        </colgroup>
+                        <thead className="text-xs tracking-wide text-muted uppercase">
+                          <tr>
+                            <th scope="col" className="px-4 py-3 font-medium">
+                              Product
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-center font-medium">
+                              Quantity sold
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-center font-medium">
+                              Revenue
+                            </th>
+                            <th scope="col" className="px-4 py-3 text-center font-medium">
+                              Sales entries
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageItems.map((row) => (
+                            <tr key={row.productId} className="border-t border-border">
+                              <td className="px-4 py-3 [overflow-wrap:anywhere]">
+                                {row.name}
+                                {!row.isActive && " (Inactive)"}
+                                <span className="ml-2 text-xs text-muted">{row.sku}</span>
+                              </td>
+                              <td className="px-4 py-3 text-center tabular">
+                                {quantity(row.quantity)} {row.unit}
+                              </td>
+                              <td className="px-4 py-3 text-center tabular">
+                                {peso(row.totalAmount)}
+                                {row.unpricedCount > 0 && (
+                                  <small className="block">
+                                    Incomplete: {row.unpricedCount}{" "}
+                                    {row.unpricedCount === 1 ? "sale has" : "sales have"} no saved
+                                    price
+                                  </small>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-center tabular">
+                                {num(row.recordCount)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <p className="text-sm text-muted">No product sales match these filters.</p>
+                    )}
+                  </div>
+                )}
+              </PaginatedList>
             </CardContent>
           </Card>
 
@@ -432,13 +459,9 @@ function Summary({
             {label}
           </p>
         </div>
-        <div className="min-h-0 min-w-0 self-center">
+        <div className="min-w-0 self-center">
           {totals?.length ? (
-            <dl
-              aria-label="Units sold by counting unit"
-              className="max-h-24 space-y-1.5 overflow-y-auto pr-1"
-              tabIndex={0}
-            >
+            <dl aria-label="Units sold by counting unit" className="space-y-1.5">
               {totals.map((row) => (
                 <div
                   key={row.unit}
@@ -519,42 +542,51 @@ function ProductPicker({
               className="pl-9"
             />
           </div>
-          <div className="mt-2 max-h-60 overflow-y-auto" role="listbox" aria-label="Products">
-            <button
-              type="button"
-              role="option"
-              aria-selected={selectedId === "all"}
-              className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2 aria-selected:bg-surface-2"
-              onClick={() => {
-                onChange("all");
-                setQuery("");
-                setOpen(false);
-              }}
-            >
-              All products
-            </button>
-            {visibleProducts.map((product) => (
-              <button
-                type="button"
-                role="option"
-                aria-selected={product.id === selectedId}
-                key={product.id}
-                className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2 aria-selected:bg-surface-2"
-                onClick={() => {
-                  onChange(product.id);
-                  setQuery("");
-                  setOpen(false);
-                }}
+          <PaginatedList items={visibleProducts} resetKey={query} itemLabel="products">
+            {(pageItems) => (
+              <div
+                data-page-scroll
+                className="mt-2 max-h-60 overflow-y-auto"
+                role="listbox"
+                aria-label="Products"
               >
-                {product.name}
-                {product.isActive === false && " (Inactive)"}
-                <span className="ml-2 text-xs text-muted">{product.sku}</span>
-              </button>
-            ))}
-            {!visibleProducts.length && (
-              <p className="px-3 py-2 text-sm text-muted">No products match your search.</p>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selectedId === "all"}
+                  className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2 aria-selected:bg-surface-2"
+                  onClick={() => {
+                    onChange("all");
+                    setQuery("");
+                    setOpen(false);
+                  }}
+                >
+                  All products
+                </button>
+                {pageItems.map((product) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={product.id === selectedId}
+                    key={product.id}
+                    className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2 aria-selected:bg-surface-2"
+                    onClick={() => {
+                      onChange(product.id);
+                      setQuery("");
+                      setOpen(false);
+                    }}
+                  >
+                    {product.name}
+                    {product.isActive === false && " (Inactive)"}
+                    <span className="ml-2 text-xs text-muted">{product.sku}</span>
+                  </button>
+                ))}
+                {!visibleProducts.length && (
+                  <p className="px-3 py-2 text-sm text-muted">No products match your search.</p>
+                )}
+              </div>
             )}
-          </div>
+          </PaginatedList>
         </div>
       )}
     </div>

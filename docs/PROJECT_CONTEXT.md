@@ -4,6 +4,186 @@ CSV importer, account access, and imported-sale deletion source reviewed against
 
 ## Purpose and confirmed research context
 
+### Overall forecasting on the Forecasts page - 2026-11-29
+
+The Forecasts product dropdown now defaults to **All products**, with individual product charts
+still available. All products stays selected across completed refreshes; an individual selection
+retains the existing return to the saved top-ranked product after a new run. A counting-unit
+selector keeps pieces, sets, bottles, and other units separate, normalizing case and whitespace.
+Native weekly demonstration forecasts also stay separate from daily forecasts. Only active
+products participate; the default group has the most included products.
+
+The combined chart adds each included product's saved operating-method estimate over the longest
+continuous period of dates shared by every included product. It keeps the same products on every
+date, rather than changing membership or treating missing estimates as zero. Missing, expired,
+changed-record, or incomplete forecasts are excluded with counts and reasons. No shared dates
+means no combined estimate. Short insight describes the expected quantity, exact dates, coverage,
+and next step; it does not invent a combined confidence rating. Demonstrations remain labeled as
+sample data. Products outside the ML training limit can contribute usable Moving Average estimates.
+
+The optional method comparison uses a fixed subset with saved predictions from all three methods
+and matching actual sales. Combined MAE/RMSE are calculated from summed predictions and actuals
+on all matching holdout dates, never by averaging individual error scores. The comparison declares
+its product count, dates, and counting unit; it does not select a new winner. Without a matched
+comparison, the ordinary combined chart remains available. Daily source forecasts can display
+daily, weekly, or monthly totals; native weekly estimates remain weekly. Unknown dates break chart
+lines and make affected grouped totals unavailable. Edge weeks/months can be partial. Individual
+prediction bounds are not added together because aggregate coverage has not been established.
+
+This is a frontend summary of existing saved forecasts, implemented in
+[`overall.ts`](../src/lib/forecast/overall.ts) and
+[`overall-forecast.tsx`](../src/components/overall-forecast.tsx). It does not change training,
+evaluation splits, API/database contracts, or Sales report behavior. Source was reviewed and
+frontend files formatted only. Tests, typecheck, lint, builds, browser checks, and restarts were
+not run, honoring the owner's instruction; runtime behavior remains unverified. No new partner
+facts, unit conversions, or business assumptions were introduced.
+
+### Restocking cost deduction - 2026-11-29
+
+The owner requested that restocking costs reduce the displayed amount earned from sales.
+Sales report now shows **Restocking costs** and **After restocking** beneath the existing sales
+summary. After restocking subtracts saved delivery purchase amounts from saved sales revenue for
+the same inclusive dates and selected products/counting units, including inactive-product history.
+Revenue itself remains the original sales total; the derived amount is explicitly not net profit
+or cash on hand. Supplier payment timing, operating expenses, and cost-of-goods-sold accounting
+are outside this change. Suggested orders, opening balances, imports, corrections, returns, and
+write-offs do not create a purchase deduction. Negative results are allowed. A period with no
+recorded sales or deliveries contributes zero for that side; missing prices are not zero.
+
+Record delivery requires the actual purchase cost per counting unit, initially filled from the
+current catalog cost for the user to confirm or edit, and previews the total. The receipt saves
+quantity times purchase cost independently of catalog and selling prices. Later catalog edits
+do not reprice receipts. Cost participates in retry identity and the existing atomic transaction;
+replayed receipts are counted once. The stock movement ledger and API CSV show saved costs.
+Legacy receipts stay unknown; partial known costs disclose the missing-delivery count, and After
+restocking is unavailable when sales prices or receipt costs are missing, loading, or unavailable.
+Report defaults now end on the current business date so a delivery after the last sale is included;
+the single-day default is today. Costs reload on opening/focusing the report or Refresh costs.
+
+The additive API field `purchaseUnitCost` is optional for backward compatibility, valid only on
+positive receipts, nonnegative, and limited to four decimal places. Movement responses expose
+`purchaseUnitCost` and `purchaseAmount` (decimal strings or null, seven-decimal amount precision).
+New migration [013_receipt_costs](../backend/db/migrations/013_receipt_costs.up.sql) adds nullable
+cost/amount columns and pair/type/amount consistency checks. Existing migrations are untouched.
+PostgreSQL and optional SQLite/browser demonstrations support the snapshots without backfilling
+history or resetting data. The contract is described in the [backend README](../backend/README.md).
+
+Source was reviewed and frontend changes formatted. No tests, typecheck, lint, build, browser
+checks, migration execution, or restarts were run, honoring the owner's instruction. Apply migration
+013 before running the updated PostgreSQL API; runtime behavior remains unverified. Any future
+supplier-payment, refund, or profit-accounting policy requires separate confirmation with the team.
+
+### Plain-language forecast insight - 2026-11-29
+
+The selected-product forecast card now has a **Short insight** panel with three plain-language
+rows: Expected sales, How reliable?, and Next step. It describes the existing saved daily average
+and confidence rating; it does not calculate a new forecast, trend, order quantity, or accuracy score.
+Expired, unavailable, and changed-record states take priority over positive confidence statements.
+Missing estimates never display as zero, zero estimates acknowledge that sales can still happen,
+and very small positive averages are not rounded to zero. Browser demonstrations and stores marked
+as demo show sample-data wording. Refresh advice respects staff permissions and the saved schedule.
+
+The existing detailed reasons, missing-record counts, and past error measurements remain available
+under **See forecast details**. Range evidence and model comparisons remain in place. This replaces
+the earlier notes-only presentation described below. Forecast algorithms, evaluation rules, saved
+data, and API/database contracts are unchanged. Source reviewed only; tests, typecheck, lint, builds,
+browser checks, and restarts were not run, honoring the owner's instruction.
+
+### Account maintenance readability - 2026-11-29
+
+The Account maintenance container now uses the shared opaque soft-gray surface and foreground text
+colors. Password, staff invitation, and staff access labels no longer sit directly over the
+motorcycle wallpaper. Account actions, permissions, and form behavior are unchanged.
+
+At that review, Forecasts already displayed short explanations around each
+product's chart: expected daily sales, confidence and past errors, missing-record/basic-estimate
+reasons, and forecast-range evidence when available. The plain-language summary above was added
+afterward. No forecast behavior changed during the account maintenance styling adjustment.
+Source was reviewed only; tests, typecheck, lint, builds, browser checks, and restarts were not run,
+as requested by the owner. Runtime appearance remains unverified.
+
+### Supplied motorshop visual identity - 2026-11-28
+
+StockCast now uses the owner's supplied sprocket/chart logo, motorcycle-parts illustration, and
+charcoal parts-border artwork, copied unchanged into `public/brand/`. The overview and account
+access screens use the motorcycle illustration; the app header/sidebar, loading screens, account
+forms, and browser icon use the sprocket mark. After the owner reported excessive brightness,
+the light surfaces changed from near-white cream to soft gray (`#d8dbd7`), with a slightly darker
+gray header, tabs, and secondary surfaces (`#cbd0cb`). Inputs use a subtly lighter gray, card
+highlights are reduced, and chart tooltips, dialogs, and toast messages share the muted palette.
+At the owner's request, the selected low-stock summary uses a white fill with an orange border;
+the other summaries use gray at 85% opacity with a subtle backdrop blur (95% on hover). Text and
+counts stay opaque. Other panels retain the soft gray palette. Charcoal and burnt-orange accents
+remain, with deeper muted, orange, and amber text colors and separate green success and red error
+states. Charts use distinct charcoal, olive, orange, and blue series colors. A subsequent text-only
+readability adjustment darkens primary text to `#161b18` and secondary text to `#343d37`, including
+ledger descriptions, table details, and chart axis labels. Input placeholders use the full secondary
+text color; secondary lettering on dark panels and the sidebar is lighter. Backgrounds, artwork,
+selection fills, chart series, font sizes, and layout are unchanged by this adjustment.
+The earlier green UI descriptions below are historical; category headers and selected tabs now
+use charcoal with orange accents.
+
+The overview keeps the saved store name and its inventory shortcut. The duplicate "View forecasts"
+button beside "Manage inventory" was removed; the forecast links below the hero remain. The header
+notification bell now uses the orange primary-button style and retains its separate red unread badge.
+The Sales report's Units sold summary displays every counting unit without pagination or an internal
+scrollbar: its height grows with the unit list. Units remain separate and totals are unchanged.
+
+The concept board's shop name was not copied into settings or presented as a confirmed partner. Artwork is
+decorative and does not represent sales results. The signed-in app also uses the supplied motorcycle
+image as a fixed background across routes, replacing the decorative lattice canvas. Following the
+owner's screenshot correction, the unchanged PNG displays at full opacity over black, with no cream
+wash, filters, or animated glows. The entire illustration fits within the content viewport beside
+the desktop sidebar, preserving its aspect ratio. The header pause/resume button and its unused
+preference hook were removed because the background is static. Bare page headings, explanatory
+notes, forecast controls, and status banners have opaque surfaces to remain readable over the
+artwork. Mobile layouts omit the hero and account-panel illustrations while retaining the
+background and operational controls. Print hides the wallpaper; reduced-motion preferences still
+apply to page transitions and loading indicators.
+Notification behavior, pagination, stock sorting, transactions, reports, and model calculations
+are preserved. No API/database changes or live data writes were made.
+
+Source/assets were inspected and the edited source formatted. Tests, typecheck, lint, builds,
+browser checks, restarts, and deployment were not run, honoring the user's instruction. Visual
+appearance at runtime remains unverified. Any future partner-specific business identity still
+needs confirmation from the owner; the supplied artwork is used as the requested visual theme.
+
+### Notifications, category lists, and pagination - 2026-11-28
+
+The app header includes a notification bell with an unread count and Mark all read. It observes
+new manual sale IDs through the existing shared store refresh (including another team member's
+recorded sale), and shows current low/out-of-stock alerts using the same threshold helper as Low
+stock. Sale notices say "Sale date" because a newly recorded sale can be backdated. Initial loaded
+history, CSV/POS imports, and seeded demo sales do not generate new-sale notices. Notices keep the
+saved sale amount when available, never infer missing revenue, and disappear for deleted sales.
+Demo stores retain their test-record label. Current stock alerts resolve when the product no
+longer qualifies; a later recurrence can become unread again.
+
+This is an in-app inbox for the open browser session, retaining up to 100 sale notices. Read state
+and sale notices reset on reload/sign-out/account change; it does not deliver offline or operating
+system push notifications. The dialog describes that scope. Existing API polling supplies shared
+updates; no notification endpoint, database schema, migration, or worker behavior changed.
+
+Products supports name order and stock highest-to-lowest/lowest-to-highest within its categories.
+Low stock, Least/Best selling, and Daily sales now share the expandable green category layout.
+Categories match case-insensitively, use an Uncategorized display fallback, and retain each view's
+existing row ordering within its category. Category lists show 10 categories per page and 10 rows
+per category page. Rankings and daily totals still use the full filtered records; daily history
+continues to include inactive products and separate product/date rows.
+
+A shared pagination control adds Previous/Next and displayed ranges outside long record scroll
+areas: catalog/category lists, reports, forecasts, restock groups, data reviews, staff/activity
+lists, custom product pickers, chart legends, and bounded CSV previews/diagnostics. General lists
+use 20 rows per page; notification lists use five and chart legends 12. Existing sales/movement
+ledger and selected CSV-match pagination remain. API activity cursors and CSV preview/error bounds
+are preserved. Search/date/sort changes reset the relevant page and shorter results clamp it.
+Page changes do not alter calculations, chart data, submitted CSV rows, saved prices, or stock.
+
+Source was inspected and edited; tests, typecheck, lint, builds, browser/runtime checks, restarts,
+and deployment were explicitly skipped at the user's request. Runtime behavior remains unverified.
+Persistent/offline notification requirements would need a separately agreed contract; no partner
+records, business policies, or research findings were invented.
+
 ### CI expectations after report table restoration - 2026-11-21
 
 GitHub run [44885203421](https://github.com/Jereus06/Thesis-1-4th-year/actions/runs/44885203421)

@@ -6,10 +6,8 @@ import {
   FileText,
   LayoutDashboard,
   LineChart,
-  Leaf,
+  LogOut,
   PackagePlus,
-  Pause,
-  Play,
   Plus,
   Store,
   Warehouse,
@@ -17,8 +15,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { AmbientBackground } from "@/components/ambient-background";
+import { BrandLogo } from "@/components/brand-logo";
 import { ApiForecastProvider, ForecastProvider } from "@/components/forecast-context";
 import { RecordSaleDialog } from "@/components/record-sale-dialog";
+import { NotificationBell } from "@/components/notification-bell";
 import { Button } from "@/components/ui/button";
 import {
   attachCachePersist,
@@ -105,7 +105,7 @@ function BrowserForecastShell({ children }: { children: ReactNode }) {
   if (!initial) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-bg px-6 text-fg">
-        <p className="font-display text-4xl italic tracking-tight">StockCast</p>
+        <BrandLogo />
         <p className="mt-2 max-w-sm text-center text-sm text-muted">
           Loading demonstration forecasts
         </p>
@@ -123,23 +123,14 @@ function BrowserForecastShell({ children }: { children: ReactNode }) {
 
 function ShellLayout({ children }: { children: ReactNode }) {
   const mode = useAppStore((s) => s.dataMode);
-  const { paused, reducedMotion, toggle } = useBackgroundMotion();
   return (
     <div className="app-shell relative isolate min-h-dvh text-fg">
-      <AmbientBackground paused={paused || reducedMotion} />
+      <AmbientBackground />
       <div className="app-shell-grid relative z-10 lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
         <aside className="app-sidebar hidden h-dvh min-w-0 flex-col lg:sticky lg:top-0 lg:flex lg:self-start lg:overflow-y-auto">
           <div className="px-5 pt-7 pb-6">
-            <Link to="/" className="app-brand" aria-label="StockCast home">
-              <span className="app-brand-mark" aria-hidden="true">
-                <LineChart className="size-6" strokeWidth={1.8} />
-              </span>
-              <span>
-                <span className="app-brand-wordmark">StockCast</span>
-                <span className="mt-1 block text-[10px] font-semibold tracking-[0.15em] text-muted uppercase">
-                  Demand & restock
-                </span>
-              </span>
+            <Link to="/" className="app-brand-link rounded-xl" aria-label="StockCast home">
+              <BrandLogo />
             </Link>
           </div>
           <SidebarStore />
@@ -156,48 +147,16 @@ function ShellLayout({ children }: { children: ReactNode }) {
         <div className="app-shell-content flex min-h-dvh min-w-0 flex-col pb-20 lg:pb-0">
           <header className="app-header sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap lg:px-8">
             <div className="min-w-0 lg:hidden">
-              <Link to="/" className="app-brand gap-2" aria-label="StockCast home">
-                <span className="app-brand-mark size-8! rounded-lg!" aria-hidden="true">
-                  <LineChart className="size-5" strokeWidth={1.8} />
-                </span>
-                <span className="app-brand-wordmark text-xl!">StockCast</span>
+              <Link to="/" className="app-brand-link rounded-xl" aria-label="StockCast home">
+                <BrandLogo compact tagline={false} />
               </Link>
             </div>
             <p className="hidden text-sm font-medium text-muted lg:block">
               {formatLong(mode === "api" ? todayISO() : AS_OF)}
             </p>
-            <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="app-motion-button size-9 px-0"
-                aria-label={
-                  reducedMotion
-                    ? "Background motion reduced"
-                    : paused
-                      ? "Resume background motion"
-                      : "Pause background motion"
-                }
-                title={
-                  reducedMotion
-                    ? "Background motion is off because your device prefers reduced motion."
-                    : paused
-                      ? "Resume background motion"
-                      : "Pause background motion"
-                }
-                disabled={reducedMotion}
-                onClick={toggle}
-              >
-                {reducedMotion ? (
-                  <Leaf aria-hidden="true" />
-                ) : paused ? (
-                  <Play aria-hidden="true" />
-                ) : (
-                  <Pause aria-hidden="true" />
-                )}
-              </Button>
-              <Button size="sm" variant="outline" asChild>
+            <div className="app-header-actions flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+              <NotificationBell />
+              <Button size="sm" variant="outline" className="h-11" asChild>
                 <Link
                   to="/methodology"
                   search={{ tab: "guide" }}
@@ -211,9 +170,10 @@ function ShellLayout({ children }: { children: ReactNode }) {
               {mode === "api" && <SignOutButton />}
               <RecordSaleDialog
                 trigger={
-                  <Button size="sm">
+                  <Button size="sm" className="h-11" aria-label="Record sale">
                     <Plus className="size-4" aria-hidden="true" />
-                    Record sale
+                    <span className="sm:hidden">Sale</span>
+                    <span className="hidden sm:inline">Record sale</span>
                   </Button>
                 }
               />
@@ -237,7 +197,7 @@ function ShellLayout({ children }: { children: ReactNode }) {
           ))}
         </ul>
       </nav>
-      <Toaster position="top-center" richColors />
+      <Toaster className="app-toaster" position="top-center" richColors />
     </div>
   );
 }
@@ -329,51 +289,6 @@ function MobileNavLink({
   );
 }
 
-function useBackgroundMotion() {
-  const [paused, setPaused] = useState(() => {
-    try {
-      return (
-        typeof window !== "undefined" &&
-        window.localStorage.getItem("stockcast-background-motion") === "paused"
-      );
-    } catch {
-      return false;
-    }
-  });
-  const [reducedMotion, setReducedMotion] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : false,
-  );
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(media.matches);
-    media.addEventListener("change", update);
-    const syncPreference = (event: StorageEvent) => {
-      if (event.key === "stockcast-background-motion") setPaused(event.newValue === "paused");
-    };
-    window.addEventListener("storage", syncPreference);
-    return () => {
-      media.removeEventListener("change", update);
-      window.removeEventListener("storage", syncPreference);
-    };
-  }, []);
-
-  function toggle() {
-    const next = !paused;
-    setPaused(next);
-    try {
-      window.localStorage.setItem("stockcast-background-motion", next ? "paused" : "running");
-    } catch {
-      // Motion controls remain usable when this browser blocks local storage.
-    }
-  }
-
-  return { paused, reducedMotion, toggle };
-}
-
 function SignOutButton() {
   const signOut = useAppStore((s) => s.signOut);
   const [busy, setBusy] = useState(false);
@@ -405,11 +320,15 @@ function SignOutButton() {
         type="button"
         variant="outline"
         size="sm"
+        className="h-11"
         disabled={busy}
         aria-busy={busy}
+        aria-label={busy ? "Signing out" : "Sign out"}
+        title={busy ? "Signing out" : "Sign out"}
         onClick={() => void submit()}
       >
-        {busy ? "Signing out…" : "Sign out"}
+        <LogOut aria-hidden="true" />
+        <span className="hidden sm:inline">{busy ? "Signing out…" : "Sign out"}</span>
       </Button>
       {error && (
         <p role="alert" className="max-w-64 text-xs text-danger">

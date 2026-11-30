@@ -5,23 +5,26 @@
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-bg: #e4eee7;
-  --color-surface: #fffdf8;
-  --color-surface-2: #eef1e7;
-  --color-fg: #1d2e25;
-  --color-muted: #647264;
-  --color-primary: #17634c;
-  --color-primary-foreground: #fbfdf7;
-  --color-border: #dde4d7;
-  --color-ring: #17634c;
+  --color-bg: #c5cbc6;
+  --color-surface: #d8dbd7;
+  --color-surface-2: #cbd0cb;
+  --color-field: #e0e2de;
+  --color-fg: #161b18;
+  --color-muted: #343d37;
+  --color-primary: #a53f18;
+  --color-primary-foreground: #f2f3ef;
+  --color-border: #b5bdb7;
+  --color-ring: #c75120;
   --color-danger: #9b2c2c;
-  --color-warning: #9a6700;
+  --color-warning: #805600;
+  --color-warning-surface: #ded7c4;
+  --color-danger-surface: #dfcfcb;
   --color-success: #17634c;
-  --color-sidebar: #174c3c;
-  --color-ink: #1d2e25;
-  --color-chart-ma: #8c7654;
-  --color-chart-xgb: #17634c;
-  --color-chart-actual: #1d2e25;
+  --color-sidebar: #202426;
+  --color-ink: #202426;
+  --color-chart-ma: #737c48;
+  --color-chart-xgb: #a53f18;
+  --color-chart-actual: #25292a;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -31,8 +34,8 @@
   --radius: 12px;
 
   --shadow-card:
-    0 1px 2px rgba(34, 62, 42, 0.025), 0 8px 30px -18px rgba(34, 62, 42, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    0 1px 2px rgba(32, 36, 38, 0.03), 0 8px 28px -18px rgba(32, 36, 38, 0.17),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 @layer base {
@@ -59,8 +62,8 @@
   }
 
   ::selection {
-    color: #123e2d;
-    background: #d7ead9;
+    color: #632b12;
+    background: #f9d8c1;
   }
 
   p {
@@ -83,56 +86,33 @@
 }
 
 @layer components {
+  .app-shell {
+    background: #000;
+  }
+
   .ambient-background {
     position: fixed;
     inset: 0;
     z-index: 0;
     overflow: hidden;
     pointer-events: none;
-    background: var(--color-bg);
+    background: #000;
   }
 
-  .ambient-background__glow {
-    position: absolute;
-    width: clamp(30rem, 80vw, 80rem);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    will-change: transform;
-  }
-
-  .ambient-background__glow--sage {
-    top: -28%;
-    right: -18%;
-    background: radial-gradient(ellipse, rgba(111, 164, 121, 0.26), transparent 69%);
-    animation: ambient-sage 38s ease-in-out infinite alternate;
-  }
-
-  .ambient-background__glow--mint {
-    bottom: -42%;
-    left: -10%;
-    background: radial-gradient(ellipse, rgba(116, 173, 148, 0.24), transparent 68%);
-    animation: ambient-mint 46s ease-in-out infinite alternate;
-  }
-
-  .ambient-background__network {
+  .ambient-background__motorcycle {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  .ambient-background[data-paused="true"] .ambient-background__glow {
-    animation-play-state: paused;
+    background: url("/brand/motorcycle-parts.png") center / contain no-repeat;
   }
 
   .app-sidebar {
-    --color-fg: #f4faf6;
-    --color-muted: #d1e4d8;
-    --color-ring: #d6eee0;
+    --color-fg: #faf6ee;
+    --color-muted: #d4d9d4;
+    --color-ring: #ffb27d;
+    --color-primary: #ffb27d;
     color: var(--color-fg);
-    border-right: 1px solid #164835;
-    background: linear-gradient(165deg, #23664e, var(--color-sidebar) 75%);
+    border-right: 1px solid #353938;
+    background: linear-gradient(165deg, #292e2f, var(--color-sidebar) 70%);
   }
 
   .app-brand {
@@ -142,7 +122,7 @@
     border-radius: 0.75rem;
   }
 
-  .app-brand:focus-visible,
+  .app-brand-link:focus-visible,
   .app-nav-link:focus-visible,
   .app-mobile-nav-link:focus-visible {
     outline: 2px solid var(--color-ring);
@@ -151,34 +131,65 @@
 
   .app-brand-mark {
     display: inline-flex;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 0.9rem;
-    color: var(--color-primary-foreground);
-    background: linear-gradient(145deg, #267f5c, #15523f);
-    box-shadow: 0 4px 10px -5px rgba(23, 99, 76, 0.45);
+    border: 1px solid var(--color-border);
+    border-radius: 0.8rem;
+    padding: 0.1rem;
+    background: var(--color-surface);
+    box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.3);
+  }
+
+  .app-brand-mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
   }
 
   .app-brand-wordmark {
     display: block;
     color: var(--color-fg);
-    font-family: "Fraunces", ui-serif, Georgia, serif;
+    font-family: var(--font-display);
     font-size: 1.625rem;
-    font-weight: 600;
-    letter-spacing: -0.06em;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: -0.055em;
     line-height: 1.1;
   }
 
+  .app-brand-wordmark > span {
+    color: #df6429;
+  }
+
+  .app-brand-tagline {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .app-brand--compact {
+    gap: 0.5rem;
+  }
+  .app-brand--compact .app-brand-mark {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .app-brand--compact .app-brand-wordmark {
+    font-size: 1.3rem;
+  }
+
   .app-store-card {
-    --color-muted: #576f60;
-    color: #1d2e25;
-    border: 1px solid #cadfd3;
-    background: #edf5ef;
-    box-shadow: 0 2px 8px -6px rgba(34, 62, 42, 0.1);
+    --color-surface-2: #3b3e39;
+    color: #faf6ee;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.035);
   }
 
   .app-nav-link {
@@ -187,13 +198,12 @@
   }
 
   .app-nav-link:hover {
-    background: rgba(235, 247, 239, 0.12);
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .app-nav-link[aria-current="page"] {
-    border-color: #e0eee4;
-    background: #edf5ef;
-    box-shadow: 0 2px 8px -5px rgba(34, 62, 42, 0.14);
+    border-color: rgba(240, 136, 73, 0.3);
+    background: rgba(235, 116, 48, 0.13);
     font-weight: 600;
   }
 
@@ -211,17 +221,37 @@
 
   .app-nav-link[aria-current="page"] .app-nav-icon {
     color: var(--color-primary);
-    background: #d9ece1;
+    background: rgba(235, 116, 48, 0.17);
   }
 
   .app-header {
     border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface);
-    box-shadow: 0 1px 8px -5px rgba(34, 62, 42, 0.1);
+    background: var(--color-surface-2);
+    box-shadow: 0 1px 8px -5px rgba(32, 36, 38, 0.1);
+    backdrop-filter: blur(12px);
   }
 
   .app-main {
     max-width: 100rem;
+  }
+
+  .page-heading {
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #373b39;
+    border-radius: 1rem;
+    color: #faf6ee;
+    background: var(--color-ink);
+  }
+
+  .page-heading > p {
+    color: #e6e7e3;
+  }
+
+  .page-note {
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    background: var(--color-surface);
   }
 
   .app-shell-content {
@@ -229,14 +259,196 @@
   }
 
   .app-mobile-nav {
-    border-top: 1px solid #c7dbd0;
-    background: #dcebdd;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    box-shadow: 0 -4px 20px -15px rgba(34, 62, 42, 0.2);
+    box-shadow: 0 -4px 20px -15px rgba(32, 36, 38, 0.2);
   }
 
   .app-mobile-nav-link[aria-current="page"] .app-mobile-nav-icon {
-    background: #d9ece1;
+    background: #dbcec2;
+  }
+
+  .brand-eyebrow {
+    color: #ffb27d;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .motorshop-hero,
+  .motorshop-panel {
+    background-image:
+      linear-gradient(100deg, rgba(32, 36, 38, 0.98), rgba(32, 36, 38, 0.65)),
+      url("/brand/parts-border.png");
+    background-position: center;
+    background-size: cover;
+  }
+
+  .motorshop-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 18rem;
+    border: 1px solid #373b39;
+    border-radius: 1.5rem;
+    background-color: var(--color-ink);
+    color: #faf6ee;
+    box-shadow: 0 16px 40px -26px rgba(24, 28, 29, 0.55);
+  }
+
+  .motorshop-hero__copy {
+    position: relative;
+    z-index: 1;
+    width: 58%;
+    padding: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .motorshop-hero h1 {
+    margin-top: 0.85rem;
+    font-size: clamp(1.75rem, 3.1vw, 2.6rem);
+    font-weight: 700;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  .motorshop-hero__art {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 48%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    pointer-events: none;
+  }
+
+  .overview-kpi {
+    border-top: 3px solid #c75120;
+  }
+  .overview-kpi:nth-child(2) {
+    border-top-color: #858b61;
+  }
+  .overview-kpi:nth-child(3) {
+    border-top-color: #464f54;
+  }
+  .overview-kpi:nth-child(4) {
+    border-top-color: #bca17c;
+  }
+
+  .auth-layout {
+    display: grid;
+    min-height: 100dvh;
+    align-items: center;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    background: radial-gradient(ellipse at 12% 15%, #d2cdc2, transparent 55%), var(--color-bg);
+    color: var(--color-fg);
+  }
+
+  .auth-layout__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 1.75rem;
+    background: var(--color-surface);
+    box-shadow: 0 24px 80px -48px rgba(32, 36, 38, 0.45);
+  }
+
+  .auth-showcase {
+    --color-fg: #faf6ee;
+    --color-muted: #dce0d8;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(1.5rem, 3vw, 2.75rem);
+    color: var(--color-fg);
+    background:
+      linear-gradient(155deg, rgba(32, 36, 38, 0.88), rgba(32, 36, 38, 0.7)),
+      url("/brand/parts-border.png") center / cover;
+  }
+
+  .auth-showcase__copy {
+    margin-top: 3rem;
+  }
+  .auth-showcase__copy h2 {
+    margin-top: 1rem;
+    font-size: clamp(2.1rem, 3.5vw, 3.25rem);
+    font-weight: 700;
+    line-height: 1.08;
+  }
+  .auth-showcase__copy h2 span {
+    color: #ffac73;
+  }
+  .auth-showcase__copy > p:last-child {
+    max-width: 23rem;
+    margin-top: 1.25rem;
+    color: #e6e7e1;
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+  .auth-showcase__art {
+    width: 100%;
+    max-height: 23rem;
+    margin-block: 1.5rem;
+    object-fit: contain;
+  }
+  .auth-showcase__features {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    color: #e3dfd4;
+    font-size: 0.75rem;
+  }
+  .auth-showcase__features span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .auth-showcase__features svg {
+    width: 1rem;
+    height: 1rem;
+    color: #ffac73;
+  }
+  .auth-layout__form {
+    min-width: 0;
+    align-self: center;
+    padding: 1rem;
+  }
+
+  @media (max-width: 63.99rem) {
+    .auth-layout__grid {
+      max-width: 32rem;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .auth-showcase {
+      display: none;
+    }
+    .auth-layout__form {
+      padding: 0;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .motorshop-hero {
+      min-height: 0;
+    }
+    .motorshop-hero__copy {
+      width: 100%;
+    }
+    .motorshop-hero__art {
+      display: none;
+    }
+    .app-header > .app-header-actions {
+      width: 100%;
+      justify-content: space-between;
+    }
   }
 
   .record-scroll {
@@ -244,6 +456,15 @@
     min-width: 0;
     overflow: auto;
     scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #b6b2a8 transparent;
+  }
+
+  .record-scroll tbody tr {
+    transition: background-color 150ms ease;
+  }
+  .record-scroll tbody tr:hover {
+    background-color: rgba(185, 71, 25, 0.035);
   }
 
   .record-scroll:has(> table) {
@@ -337,34 +558,38 @@
     background: linear-gradient(
       90deg,
       transparent,
-      color-mix(in oklab, var(--color-fg) 6%, transparent),
+      color-mix(in oklab, #25292a 6%, transparent),
       transparent
     );
     animation: shimmer 1.4s linear infinite;
   }
 }
 
-@keyframes ambient-sage {
-  from {
-    transform: translate3d(-2%, -3%, 0) scale(0.96);
-  }
-  to {
-    transform: translate3d(5%, 5%, 0) scale(1.08);
-  }
+.app-toaster[data-sonner-toaster][data-sonner-theme="light"] {
+  --normal-bg: var(--color-surface);
+  --normal-border: var(--color-border);
+  --normal-text: var(--color-fg);
+  --success-bg: #cbd9cf;
+  --success-border: #a3bcae;
+  --success-text: var(--color-success);
+  --info-bg: #ccd8dc;
+  --info-border: #a3b6c0;
+  --info-text: #31596b;
+  --warning-bg: var(--color-warning-surface);
+  --warning-border: #b6a774;
+  --warning-text: var(--color-warning);
+  --error-bg: var(--color-danger-surface);
+  --error-border: #c6a5a0;
+  --error-text: var(--color-danger);
 }
 
 @media (min-width: 64rem) {
+  .ambient-background__motorcycle {
+    left: 15.5rem;
+  }
+
   .app-shell-content {
     padding-bottom: 0;
-  }
-}
-
-@keyframes ambient-mint {
-  from {
-    transform: translate3d(0, 4%, 0) scale(1.04);
-  }
-  to {
-    transform: translate3d(8%, -6%, 0) scale(0.94);
   }
 }
 
@@ -398,10 +623,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ambient-background__glow {
-    animation: none;
-    will-change: auto;
-  }
   .page-enter > * {
     animation: none;
   }
@@ -417,8 +638,7 @@
 @media print {
   .ambient-background,
   .app-sidebar,
-  .app-mobile-nav,
-  .app-motion-button {
+  .app-mobile-nav {
     display: none !important;
   }
 
@@ -437,5 +657,25 @@
 
   .app-main {
     padding: 1rem 0;
+  }
+
+  .page-heading,
+  .page-note,
+  .motorshop-hero,
+  .motorshop-panel {
+    color: #202426;
+    background: white;
+    box-shadow: none;
+  }
+  .motorshop-hero__art {
+    display: none;
+  }
+  .motorshop-hero__copy {
+    width: 100%;
+  }
+  .page-heading > p,
+  .motorshop-hero .brand-eyebrow,
+  .motorshop-hero p {
+    color: #202426;
   }
 }

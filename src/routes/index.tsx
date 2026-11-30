@@ -70,11 +70,30 @@ function Overview() {
 
   return (
     <div className="page-enter mx-auto flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="font-display text-2xl font-medium tracking-tight sm:text-3xl md:text-4xl">
-          Morning briefing
-          <span className="mt-1 block">for {storeName}</span>
-        </h1>
+      <header className="motorshop-hero">
+        <div className="motorshop-hero__copy">
+          <p className="brand-eyebrow">Your store at a glance</p>
+          <h1>{storeName}</h1>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/90">
+            Sales, stock, and the road ahead. Keep track of today and plan your next restock.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to="/inventory">
+                {canManageProducts ? "Manage inventory" : "View inventory"}
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+        <img
+          className="motorshop-hero__art"
+          src="/brand/motorcycle-parts.png"
+          alt=""
+          width={1536}
+          height={1024}
+          decoding="async"
+        />
       </header>
 
       <TrainingBanner />
@@ -305,7 +324,7 @@ function Kpi({
   action?: ReactNode;
 }) {
   return (
-    <Card>
+    <Card className="overview-kpi">
       <CardContent className="flex items-start gap-3">
         <span className="mt-0.5 rounded-lg bg-surface-2 p-2 text-primary">
           <Icon className="size-4" />

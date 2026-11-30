@@ -21,7 +21,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       className={cn(
         "inline-flex h-9 min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium",
-        "transition-colors hover:text-primary data-[state=active]:bg-surface data-[state=active]:text-primary data-[state=active]:shadow-sm",
+        "transition-colors hover:text-primary data-[state=active]:bg-ink data-[state=active]:text-white data-[state=active]:shadow-sm",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&_svg]:shrink-0",
         className,
       )}

@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -85,28 +86,53 @@ export function ReportForecastPanels({
               forecast must have been tested against sales from the same days.
             </p>
           ) : (
-            <div className="record-scroll" tabIndex={0}>
-              <table aria-label="Actual versus forecast" className="w-full min-w-[48rem] text-left text-sm">
-                <thead className="text-xs tracking-wide text-muted uppercase">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-medium">Unit</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Actually sold</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Forecast quantity</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Average error</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparison.map((row) => (
-                    <tr key={row.unit} className="border-t border-border">
-                      <td className="px-4 py-3">{row.unit}</td>
-                      <td className="px-4 py-3 tabular">{quantity(row.actual)} {row.unit}</td>
-                      <td className="px-4 py-3 tabular">{quantity(row.predicted)} {row.unit}</td>
-                      <td className="px-4 py-3 tabular">{num(row.mae, 2)} {row.unit} per product per day</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <PaginatedList
+              items={comparison}
+              resetKey={JSON.stringify([from, to, model])}
+              itemLabel="units"
+            >
+              {(pageItems) => (
+                <div className="record-scroll" tabIndex={0}>
+                  <table
+                    aria-label="Actual versus forecast"
+                    className="w-full min-w-[48rem] text-left text-sm"
+                  >
+                    <thead className="text-xs tracking-wide text-muted uppercase">
+                      <tr>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Unit
+                        </th>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Actually sold
+                        </th>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Forecast quantity
+                        </th>
+                        <th scope="col" className="px-4 py-3 font-medium">
+                          Average error
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pageItems.map((row) => (
+                        <tr key={row.unit} className="border-t border-border">
+                          <td className="px-4 py-3">{row.unit}</td>
+                          <td className="px-4 py-3 tabular">
+                            {quantity(row.actual)} {row.unit}
+                          </td>
+                          <td className="px-4 py-3 tabular">
+                            {quantity(row.predicted)} {row.unit}
+                          </td>
+                          <td className="px-4 py-3 tabular">
+                            {num(row.mae, 2)} {row.unit} per product per day
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </PaginatedList>
           )}
         </CardContent>
       </Card>
@@ -168,64 +194,97 @@ export function ReportForecastPanels({
               <p role="status" className="text-xs text-muted">
                 {num(matches.length)} products
               </p>
-              <div
-                className="record-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label="Estimated revenue products"
+              <PaginatedList
+                items={matches}
+                resetKey={JSON.stringify([search, model, products.map((product) => product.id)])}
+                itemLabel="products"
               >
-                <table aria-label="Estimated revenue by product" className="w-full min-w-[64rem] text-left text-sm">
-                  <thead className="text-xs tracking-wide text-muted uppercase">
-                    <tr>
-                      <th scope="col" className="px-4 py-3 font-medium">Product</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Estimated revenue</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Expected quantity</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Price used</th>
-                      <th scope="col" className="px-4 py-3 font-medium">Forecast dates</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                {matches.map((product) => {
-                  const forecast = result?.byProduct[product.id];
-                  const estimate = estimatedRevenue(
-                    product,
-                    forecast,
-                    today,
-                    model,
-                    result?.forecastHorizonDays,
-                  );
-                  const missingPrice = estimate.assumedSellingPrice == null;
-                  const missingForecast = estimate.predictedQuantity == null;
-                  return (
-                    <tr key={product.id} className="border-t border-border">
-                      <td className="px-4 py-3 [overflow-wrap:anywhere]">
-                        <p className="font-medium">{product.name}</p>
-                        <p className="mt-1 text-xs text-muted">{product.sku}</p>
-                      </td>
-                      <td className="px-4 py-3 tabular">
-                        {estimate.amount == null ? "Not available yet" : peso(estimate.amount)}
-                      {(missingPrice || missingForecast) && (
-                        <p className="mt-2 text-sm text-muted">
-                          {missingPrice && "Add a selling price in Inventory. "}
-                          {missingForecast && estimate.unavailableReason}
-                        </p>
-                      )}
-                      </td>
-                      <td className="px-4 py-3 tabular">
-                        {missingForecast ? (estimate.expired ? "Forecast expired" : "Unavailable") : `${quantity(estimate.predictedQuantity!)} ${product.unit}`}
-                      </td>
-                      <td className="px-4 py-3 tabular">
-                        {missingPrice ? "Selling price not set" : `${peso(estimate.assumedSellingPrice)} per ${product.unit}`}
-                      </td>
-                      <td className="px-4 py-3">
-                        {estimate.start && estimate.end ? `${estimate.start} to ${estimate.end}` : (estimate.expired ? "Forecast period ended" : "No current dates")}
-                      </td>
-                    </tr>
-                  );
-                })}
-                  </tbody>
-                </table>
-              </div>
+                {(pageItems) => (
+                  <div
+                    className="record-scroll"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Estimated revenue products"
+                  >
+                    <table
+                      aria-label="Estimated revenue by product"
+                      className="w-full min-w-[64rem] text-left text-sm"
+                    >
+                      <thead className="text-xs tracking-wide text-muted uppercase">
+                        <tr>
+                          <th scope="col" className="px-4 py-3 font-medium">
+                            Product
+                          </th>
+                          <th scope="col" className="px-4 py-3 font-medium">
+                            Estimated revenue
+                          </th>
+                          <th scope="col" className="px-4 py-3 font-medium">
+                            Expected quantity
+                          </th>
+                          <th scope="col" className="px-4 py-3 font-medium">
+                            Price used
+                          </th>
+                          <th scope="col" className="px-4 py-3 font-medium">
+                            Forecast dates
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageItems.map((product) => {
+                          const forecast = result?.byProduct[product.id];
+                          const estimate = estimatedRevenue(
+                            product,
+                            forecast,
+                            today,
+                            model,
+                            result?.forecastHorizonDays,
+                          );
+                          const missingPrice = estimate.assumedSellingPrice == null;
+                          const missingForecast = estimate.predictedQuantity == null;
+                          return (
+                            <tr key={product.id} className="border-t border-border">
+                              <td className="px-4 py-3 [overflow-wrap:anywhere]">
+                                <p className="font-medium">{product.name}</p>
+                                <p className="mt-1 text-xs text-muted">{product.sku}</p>
+                              </td>
+                              <td className="px-4 py-3 tabular">
+                                {estimate.amount == null
+                                  ? "Not available yet"
+                                  : peso(estimate.amount)}
+                                {(missingPrice || missingForecast) && (
+                                  <p className="mt-2 text-sm text-muted">
+                                    {missingPrice && "Add a selling price in Inventory. "}
+                                    {missingForecast && estimate.unavailableReason}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 tabular">
+                                {missingForecast
+                                  ? estimate.expired
+                                    ? "Forecast expired"
+                                    : "Unavailable"
+                                  : `${quantity(estimate.predictedQuantity!)} ${product.unit}`}
+                              </td>
+                              <td className="px-4 py-3 tabular">
+                                {missingPrice
+                                  ? "Selling price not set"
+                                  : `${peso(estimate.assumedSellingPrice)} per ${product.unit}`}
+                              </td>
+                              <td className="px-4 py-3">
+                                {estimate.start && estimate.end
+                                  ? `${estimate.start} to ${estimate.end}`
+                                  : estimate.expired
+                                    ? "Forecast period ended"
+                                    : "No current dates"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </PaginatedList>
             </>
           )}
         </CardContent>

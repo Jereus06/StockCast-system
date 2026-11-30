@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import {
   Area,
@@ -246,22 +247,32 @@ export function SalesReportChart({
           )}
         </ResponsiveContainer>
       </div>
-      <ul
-        aria-label={pie ? "Product share legend" : "Counting units legend"}
-        className="flex max-h-28 flex-wrap gap-x-5 gap-y-2 overflow-y-auto text-xs text-muted"
-        tabIndex={0}
+      <PaginatedList
+        items={legend.map((item, index) => ({ ...item, color: colors[index % colors.length] }))}
+        pageSize={12}
+        resetKey={JSON.stringify([chartType, view])}
+        itemLabel="legend entries"
       >
-        {legend.map((item, index) => (
-          <li key={item.key} className="flex min-w-0 items-start gap-2">
-            <span
-              className="mt-0.5 size-3 shrink-0 rounded-sm"
-              style={{ backgroundColor: colors[index % colors.length] }}
-              aria-hidden="true"
-            />
-            <span className="[overflow-wrap:anywhere]">{item.text}</span>
-          </li>
-        ))}
-      </ul>
+        {(pageItems) => (
+          <ul
+            data-page-scroll
+            aria-label={pie ? "Product share legend" : "Counting units legend"}
+            className="flex max-h-28 flex-wrap gap-x-5 gap-y-2 overflow-y-auto text-xs text-muted"
+            tabIndex={0}
+          >
+            {pageItems.map((item) => (
+              <li key={item.key} className="flex min-w-0 items-start gap-2">
+                <span
+                  className="mt-0.5 size-3 shrink-0 rounded-sm"
+                  style={{ backgroundColor: item.color }}
+                  aria-hidden="true"
+                />
+                <span className="[overflow-wrap:anywhere]">{item.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </PaginatedList>
       <p id={descriptionId} className="text-xs text-muted">
         {pie
           ? `Each slice uses ${measure}. Smaller groups appear as Other products.`

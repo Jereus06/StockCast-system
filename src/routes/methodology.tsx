@@ -27,11 +27,9 @@ function StrategiesPage() {
 
   return (
     <div
-      className={
-        "page-enter mx-auto grid gap-6 " + (tab === "guide" ? "max-w-6xl" : "max-w-3xl")
-      }
+      className={"page-enter mx-auto grid gap-6 " + (tab === "guide" ? "max-w-6xl" : "max-w-3xl")}
     >
-      <header>
+      <header className="page-heading">
         <h1 className="font-display text-3xl">Strategies</h1>
       </header>
       <Tabs value={tab} onValueChange={setTab}>

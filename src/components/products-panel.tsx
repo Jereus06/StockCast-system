@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState, type FormEvent } from "react";
-import { ChevronDown, Layers3, Package2, Plus, Search, Upload } from "lucide-react";
+import { Package2, Plus, Search, Upload } from "lucide-react";
+import { CategoryList } from "@/components/category-list";
 import { toast } from "sonner";
 import { ReceiveStockDialog } from "@/components/receive-stock-dialog";
 import { CsvImporter } from "@/components/csv-importer";
@@ -30,11 +31,6 @@ import type { InventoryImportRow, Product } from "@/lib/types";
 
 type ProductAction = { productId: string; kind: "edit" | "count" | "status" | "delete" | "photo" };
 const InventoryCsvImporter = memo(CsvImporter);
-type ProductGroup = {
-  name: string;
-  products: Product[];
-};
-
 export function ProductsPanel() {
   const products = useAppStore((state) => state.products);
   const importInventory = useAppStore((state) => state.importInventory);
@@ -45,6 +41,7 @@ export function ProductsPanel() {
   const { canManageProducts, canImportRecords, canReceiveStock } = usePermissions();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("active");
+  const [sort, setSort] = useState("name");
   const [adding, setAdding] = useState(false);
   const [action, setAction] = useState<ProductAction | null>(null);
   const [deliverySelection, setDeliverySelection] = useState<{
@@ -73,21 +70,32 @@ export function ProductsPanel() {
   );
   const filteredProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return products.filter((product) => {
-      const active = product.isActive !== false;
-      return (
-        (status === "all" || (status === "active" ? active : !active)) &&
-        [
-          product.name,
-          product.sku,
-          product.category,
-          product.brand ?? "",
-          product.model ?? "",
-          product.variant ?? "",
-        ].some((value) => value.toLowerCase().includes(normalized))
+    return products
+      .filter((product) => {
+        const active = product.isActive !== false;
+        return (
+          (status === "all" || (status === "active" ? active : !active)) &&
+          [
+            product.name,
+            product.sku,
+            product.category,
+            product.brand ?? "",
+            product.model ?? "",
+            product.variant ?? "",
+          ].some((value) => value.toLowerCase().includes(normalized))
+        );
+      })
+      .sort(
+        (a, b) =>
+          (sort === "stock-desc"
+            ? b.currentStock - a.currentStock
+            : sort === "stock-asc"
+              ? a.currentStock - b.currentStock
+              : 0) ||
+          a.name.localeCompare(b.name) ||
+          a.sku.localeCompare(b.sku),
       );
-    });
-  }, [products, query, status]);
+  }, [products, query, status, sort]);
 
   const importPreparedInventory = useCallback(
     async (rows: InventoryImportRow[], idempotencyKey: string) => {
@@ -124,29 +132,29 @@ export function ProductsPanel() {
           {stockRefreshError}
         </p>
       )}
-      <div className="relative overflow-hidden rounded-3xl bg-primary text-primary-foreground">
+      <div className="relative overflow-hidden motorshop-panel rounded-3xl bg-ink text-primary-foreground">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-32 -right-16 size-80 rounded-full border border-white/10"
         />
         <div className="relative flex flex-wrap items-center justify-between gap-5 p-5 sm:p-7">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/70 uppercase">
+            <p className="mb-2 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/90 uppercase">
               <Package2 className="size-4" aria-hidden="true" /> Product catalog
             </p>
             <h2 className="font-display text-3xl font-medium tracking-tight">Products</h2>
-            <p className="mt-2 text-sm text-white/75">
+            <p className="mt-2 text-sm text-white/90">
               Browse your categories and keep every item up to date.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
             <span className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5">
               <span className="font-semibold tabular">{num(activeCount)}</span>{" "}
-              <span className="text-white/75">active</span>
+              <span className="text-white/90">active</span>
             </span>
             <span className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5">
               <span className="font-semibold tabular">{num(products.length - activeCount)}</span>{" "}
-              <span className="text-white/75">inactive</span>
+              <span className="text-white/90">inactive</span>
             </span>
           </div>
         </div>
@@ -186,6 +194,20 @@ export function ProductsPanel() {
             <option value="active">Active ({activeCount})</option>
             <option value="inactive">Inactive ({products.length - activeCount})</option>
             <option value="all">All products ({products.length})</option>
+          </Select>
+        </div>
+        <div className="grid flex-[1_1_12rem] gap-2 sm:flex-none">
+          <Label htmlFor="inventory-product-sort" className="text-xs text-muted">
+            Sort within categories
+          </Label>
+          <Select
+            id="inventory-product-sort"
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="name">Name: A to Z</option>
+            <option value="stock-desc">Stock: highest to lowest</option>
+            <option value="stock-asc">Stock: lowest to highest</option>
           </Select>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -238,6 +260,7 @@ export function ProductsPanel() {
         </Card>
       )}
       <ProductCards
+        resetKey={JSON.stringify([query, status, sort])}
         photos={productPhotos.photos}
         products={filteredProducts}
         totalCount={products.length}
@@ -356,6 +379,7 @@ export function ProductsPanel() {
 }
 
 const ProductCards = memo(function ProductCards({
+  resetKey,
   photos,
   products,
   totalCount,
@@ -365,6 +389,7 @@ const ProductCards = memo(function ProductCards({
   onDelivery,
   onAction,
 }: {
+  resetKey: string;
   photos: ProductPhotos;
   products: Product[];
   totalCount: number;
@@ -374,85 +399,42 @@ const ProductCards = memo(function ProductCards({
   onDelivery: (productId: string) => void;
   onAction: (action: ProductAction) => void;
 }) {
-  const groupedProducts = useMemo(() => {
-    const groups = new Map<string, ProductGroup>();
-    for (const product of products) {
-      const key = product.category.trim().toLocaleLowerCase();
-      const existing = groups.get(key);
-      if (existing) {
-        existing.products.push(product);
-      } else {
-        groups.set(key, { name: product.category, products: [product] });
-      }
-    }
-    return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "en"));
-  }, [products]);
-
+  if (!products.length)
+    return (
+      <Card>
+        <CardContent className="text-sm text-muted">
+          {totalCount
+            ? "No products match your search and status filter."
+            : canManageProducts
+              ? "No products yet. Add a product or import inventory."
+              : "Your catalog is empty. An owner can add products."}
+        </CardContent>
+      </Card>
+    );
   return (
-    <div
-      className="record-scroll catalog-scroll grid gap-3"
-      tabIndex={0}
-      role="region"
-      aria-label="Product categories"
-    >
-      {groupedProducts.map((group) => {
-        const content = group.products.map((product) => (
-          <ProductCard
-            photo={photos[product.id]}
-            key={product.id}
-            product={product}
-            canReceiveStock={canReceiveStock}
-            canManageProducts={canManageProducts}
-            busy={busy}
-            onDelivery={onDelivery}
-            onAction={onAction}
-          />
-        ));
-        return (
-          <details
-            key={group.name}
-            className="group/category overflow-hidden rounded-2xl border border-border bg-surface transition-colors open:border-primary/25"
-          >
-            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-4 transition-colors hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary group-open/category:rounded-b-none group-open/category:bg-primary group-open/category:text-primary-foreground group-open/category:hover:bg-primary group-open/category:focus-visible:outline-white/80 sm:gap-4 sm:px-5 [&::-webkit-details-marker]:hidden">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary group-open/category:bg-white/15 group-open/category:text-white">
-                <Layers3 className="size-5" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1 font-display text-lg font-medium break-words sm:text-xl">
-                {group.name}
-              </span>
-              <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted group-open/category:bg-white/15 group-open/category:text-white/90 sm:px-3">
-                {group.products.length} {group.products.length === 1 ? "item" : "items"}
-              </span>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted group-open/category:bg-white/10 group-open/category:text-white">
-                <ChevronDown
-                  className="size-4 transition-transform duration-200 group-open/category:rotate-180 motion-reduce:transition-none"
-                  aria-hidden="true"
-                />
-              </span>
-            </summary>
-            <div
-              className="record-scroll category-scroll grid gap-3 bg-primary/[0.025] p-3 sm:p-4"
-              tabIndex={0}
-              role="region"
-              aria-label={`${group.name} products`}
-            >
-              {content}
-            </div>
-          </details>
-        );
-      })}
-      {products.length === 0 && (
-        <Card>
-          <CardContent className="text-sm text-muted">
-            {totalCount
-              ? "No products match your search and status filter."
-              : canManageProducts
-                ? "No products yet. Add a product or import inventory."
-                : "Your catalog is empty. An owner can add products."}
-          </CardContent>
-        </Card>
+    <CategoryList items={products} categoryFor={(product) => product.category} resetKey={resetKey}>
+      {(pageProducts, category) => (
+        <div
+          className="record-scroll category-scroll grid gap-3"
+          tabIndex={0}
+          role="region"
+          aria-label={`${category} products`}
+        >
+          {pageProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              photo={photos[product.id]}
+              product={product}
+              canReceiveStock={canReceiveStock}
+              canManageProducts={canManageProducts}
+              busy={busy}
+              onDelivery={onDelivery}
+              onAction={onAction}
+            />
+          ))}
+        </div>
       )}
-    </div>
+    </CategoryList>
   );
 });
 

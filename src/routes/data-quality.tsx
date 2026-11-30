@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -52,7 +53,7 @@ function DataQualityPage() {
   };
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <header>
+      <header className="page-heading">
         <h1 className="font-display text-3xl">Sales record review</h1>
         <p className="mt-2 text-muted">
           Tell us what happened on days with missing sales records. A blank day could mean no sales,
@@ -145,50 +146,54 @@ function DataQualityPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div
-            className="record-scroll grid gap-2"
-            tabIndex={0}
-            role="region"
-            aria-label="Reviewed dates"
-          >
-            {rows.map((row) => (
+          <PaginatedList items={rows} resetKey={session.businessId} itemLabel="reviewed dates">
+            {(pageItems) => (
               <div
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3"
+                className="record-scroll grid gap-2"
+                tabIndex={0}
+                role="region"
+                aria-label="Reviewed dates"
               >
-                <div>
-                  <p className="font-medium">
-                    {row.classificationDate} · {LABELS[row.classification]}
-                  </p>
-                  <p className="text-sm text-muted">
-                    {row.productName ? `${row.sku} — ${row.productName}` : "All products"}
-                    {row.note ? ` · ${row.note}` : ""}
-                  </p>
-                </div>
-                {canReviewDataQuality && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void api
-                        .deleteDataQuality(
-                          session.businessId,
-                          row.productId,
-                          row.classificationDate,
-                        )
-                        .then(load)
-                        .catch((e: Error) => toast.error(e.message))
-                    }
+                {pageItems.map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3"
                   >
-                    Remove
-                  </Button>
-                )}
+                    <div>
+                      <p className="font-medium">
+                        {row.classificationDate} · {LABELS[row.classification]}
+                      </p>
+                      <p className="text-sm text-muted">
+                        {row.productName ? `${row.sku} — ${row.productName}` : "All products"}
+                        {row.note ? ` · ${row.note}` : ""}
+                      </p>
+                    </div>
+                    {canReviewDataQuality && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          void api
+                            .deleteDataQuality(
+                              session.businessId,
+                              row.productId,
+                              row.classificationDate,
+                            )
+                            .then(load)
+                            .catch((e: Error) => toast.error(e.message))
+                        }
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+          </PaginatedList>
         </CardContent>
       </Card>
-      <p className="text-xs text-muted">
+      <p className="page-note text-xs text-muted">
         Confirm “no sales” only after checking the records. Closed days, missing records, and stock
         shortages are left out of forecasting history, rather than counted as no sales. Changes
         apply to the next forecast refresh.

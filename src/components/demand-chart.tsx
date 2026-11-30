@@ -26,6 +26,8 @@ export function DemandChart({
   showModels = true,
   method = "ensemble",
   chartType = "line",
+  predictedLabel,
+  emptyMessage = "No forecast series for this product yet.",
 }: {
   points: ForecastPoint[];
   intervalLabel?: string;
@@ -33,11 +35,13 @@ export function DemandChart({
   showModels?: boolean;
   method?: ForecastMethod;
   chartType?: ForecastChartType;
+  predictedLabel?: string;
+  emptyMessage?: string;
 }) {
   if (!points.length) {
     return (
       <div className="flex h-72 items-center justify-center rounded-xl bg-surface-2 text-sm text-muted">
-        No forecast series for this product yet.
+        {emptyMessage}
       </div>
     );
   }
@@ -74,7 +78,7 @@ export function DemandChart({
       ? [
           {
             key: "predicted" as const,
-            name: `Predicted (${modelLabel(method === "rule" ? "ma" : method)})`,
+            name: predictedLabel ?? `Predicted (${modelLabel(method === "rule" ? "ma" : method)})`,
             color: chartColors.ensemble,
             width: 2.25,
           },
@@ -221,7 +225,14 @@ export function DemandChart({
       >
         {[
           ...(hasIntervals
-            ? [{ key: "interval", name: intervalLabel, color: "#6D8B7E", dash: undefined }]
+            ? [
+                {
+                  key: "interval",
+                  name: intervalLabel,
+                  color: chartColors.ensemble,
+                  dash: undefined,
+                },
+              ]
             : []),
           ...series.filter((item) => item.key === "actual"),
           ...series.filter((item) => item.key !== "actual"),

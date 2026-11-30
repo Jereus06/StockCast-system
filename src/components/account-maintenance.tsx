@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
@@ -165,7 +166,7 @@ export function AccountMaintenance() {
   }
 
   return (
-    <div className="grid gap-4 rounded-xl border border-border p-4">
+    <div className="grid gap-4 rounded-xl border border-border bg-surface p-4 text-fg shadow-card">
       <div>
         <p className="font-medium">Account maintenance</p>
         <p className="text-sm text-muted">Changing your password signs you out on all devices.</p>
@@ -334,39 +335,47 @@ export function AccountMaintenance() {
             {membersStatus === "ready" && staffMembers.length === 0 && (
               <p className="text-sm text-muted">No staff accounts are listed.</p>
             )}
-            <div
-              className="record-scroll grid gap-3"
-              tabIndex={0}
-              role="region"
-              aria-label="Staff accounts"
+            <PaginatedList
+              items={staffMembers}
+              resetKey={session?.businessId ?? ""}
+              itemLabel="staff accounts"
             >
-              {staffMembers.map((member) => (
+              {(pageItems) => (
                 <div
-                  key={member.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-2 p-3 text-sm"
+                  className="record-scroll grid gap-3"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Staff accounts"
                 >
-                  <span>
-                    {member.displayName} · {member.email} ·{" "}
-                    {member.isActive ? "active" : "disabled"}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy || membersStatus !== "ready"}
-                    onClick={() => void toggleMember(member)}
-                  >
-                    {pendingAction === `member:${member.id}`
-                      ? member.isActive
-                        ? "Disabling…"
-                        : "Restoring…"
-                      : member.isActive
-                        ? "Disable"
-                        : "Restore"}
-                  </Button>
+                  {pageItems.map((member) => (
+                    <div
+                      key={member.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-2 p-3 text-sm"
+                    >
+                      <span>
+                        {member.displayName} · {member.email} ·{" "}
+                        {member.isActive ? "active" : "disabled"}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || membersStatus !== "ready"}
+                        onClick={() => void toggleMember(member)}
+                      >
+                        {pendingAction === `member:${member.id}`
+                          ? member.isActive
+                            ? "Disabling…"
+                            : "Restoring…"
+                          : member.isActive
+                            ? "Disable"
+                            : "Restore"}
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </PaginatedList>
           </div>
         </>
       )}

@@ -1,3 +1,4 @@
+import { CategoryList } from "@/components/category-list";
 import { useMemo, useState } from "react";
 import { Search, TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,8 +41,8 @@ export function LeastSellingPanel() {
   const isLeastSelling = ranking === "least";
   const title = isLeastSelling ? "Least selling items" : "Best selling items";
   const description = isLeastSelling
-    ? "Active products ranked by total quantity sold, with products that have no sales first."
-    : "Active products ranked by total quantity sold, with the highest-selling items first.";
+    ? "Active products ranked within each category by total quantity sold, with products that have no sales first."
+    : "Active products ranked within each category by total quantity sold, with the highest-selling items first.";
 
   return (
     <Card>
@@ -96,47 +97,64 @@ export function LeastSellingPanel() {
           />
         </div>
         {rows.length ? (
-          <div className="record-scroll" tabIndex={0}>
-            <table
-              aria-label={title}
-              className="w-full min-w-[40rem] table-fixed text-left text-sm"
-            >
-              <colgroup>
-                <col className="w-2/5" />
-                <col className="w-1/5" />
-                <col className="w-1/5" />
-                <col className="w-1/5" />
-              </colgroup>
-              <thead className="text-xs tracking-wide text-muted uppercase">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    Product
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    SKU
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-center whitespace-nowrap font-medium">
-                    Quantity sold
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-center whitespace-nowrap font-medium">
-                    Current stock
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ product, sold }) => (
-                  <tr key={product.id} className="border-t border-border">
-                    <td className="px-4 py-3 [overflow-wrap:anywhere]">{product.name}</td>
-                    <td className="px-4 py-3 text-muted [overflow-wrap:anywhere]">{product.sku}</td>
-                    <td className="px-4 py-3 text-center tabular">{quantity(sold)}</td>
-                    <td className="px-4 py-3 text-center tabular">
-                      {quantity(product.currentStock)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CategoryList
+            items={rows}
+            categoryFor={(item) => item.product.category}
+            resetKey={JSON.stringify([search, ranking])}
+            label="Sales ranking categories"
+          >
+            {(pageItems) => (
+              <div className="record-scroll category-scroll" tabIndex={0}>
+                <table
+                  aria-label={title}
+                  className="w-full min-w-[40rem] table-fixed text-left text-sm"
+                >
+                  <colgroup>
+                    <col className="w-2/5" />
+                    <col className="w-1/5" />
+                    <col className="w-1/5" />
+                    <col className="w-1/5" />
+                  </colgroup>
+                  <thead className="text-xs tracking-wide text-muted uppercase">
+                    <tr>
+                      <th scope="col" className="px-4 py-3 font-medium">
+                        Product
+                      </th>
+                      <th scope="col" className="px-4 py-3 font-medium">
+                        SKU
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-center whitespace-nowrap font-medium"
+                      >
+                        Quantity sold
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-center whitespace-nowrap font-medium"
+                      >
+                        Current stock
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageItems.map(({ product, sold }) => (
+                      <tr key={product.id} className="border-t border-border">
+                        <td className="px-4 py-3 [overflow-wrap:anywhere]">{product.name}</td>
+                        <td className="px-4 py-3 text-muted [overflow-wrap:anywhere]">
+                          {product.sku}
+                        </td>
+                        <td className="px-4 py-3 text-center tabular">{quantity(sold)}</td>
+                        <td className="px-4 py-3 text-center tabular">
+                          {quantity(product.currentStock)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CategoryList>
         ) : (
           <p className="text-sm text-muted">
             {products.some((product) => product.isActive !== false)

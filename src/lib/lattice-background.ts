@@ -12,8 +12,8 @@ const TAU = Math.PI * 2;
 const FRAME_INTERVAL = 1000 / 30;
 const INTERACTIVE =
   "a,button,input,select,textarea,label,summary,[role=button],[role=combobox],[contenteditable]";
-const INK = "36, 113, 101";
-const LIGHT = "99, 159, 141";
+const INK = "111, 103, 87";
+const LIGHT = "191, 121, 71";
 
 function seed(index: number) {
   const value = Math.sin(index * 127.1 + 3.7) * 43758.5453;

@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { ForecastEvidenceBadge } from "@/components/forecast-evidence-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { num } from "@/lib/format";
@@ -52,69 +53,77 @@ export function TopForecastProducts({
               </p>
             )}
             {selected.length ? (
-              <div className="record-scroll" tabIndex={0}>
-                <table
-                  aria-label="Top products for XGBoost"
-                  className="w-full min-w-[54rem] table-fixed text-left text-sm"
-                >
-                  <colgroup>
-                    <col className="w-[8%]" />
-                    <col className="w-[32%]" />
-                    <col className="w-[17%]" />
-                    <col className="w-[23%]" />
-                    <col className="w-1/5" />
-                  </colgroup>
-                  <thead className="text-xs tracking-wide text-muted uppercase">
-                    <tr>
-                      <th scope="col" className="px-4 py-3 text-center font-medium">
-                        Rank
-                      </th>
-                      <th scope="col" className="px-4 py-3 font-medium">
-                        Product
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-center font-medium">
-                        Past sales
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-center font-medium">
-                        Expected daily sales
-                      </th>
-                      <th scope="col" className="px-4 py-3 text-center font-medium">
-                        Confidence
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selected.map(({ product, forecast, rank, trainingQuantity }) => {
-                      const current =
-                        forecast?.demandAvailable !== false &&
-                        !forecast?.forecastExpired &&
-                        !stale &&
-                        Number.isFinite(forecast?.dailyDemand);
-                      return (
-                        <tr key={product.id} className="border-t border-border">
-                          <td className="px-4 py-3 text-center tabular">{num(rank)}</td>
-                          <td className="px-4 py-3 [overflow-wrap:anywhere]">
-                            <p className="font-medium">{product.name}</p>
-                            <p className="text-xs text-muted">Product code: {product.sku}</p>
-                          </td>
-                          <td className="px-4 py-3 text-center tabular">
-                            {num(Number(trainingQuantity), 1)} {product.unit}
-                          </td>
-                          <td className="px-4 py-3 text-center tabular">
-                            {current ? `${num(forecast.dailyDemand, 1)} ${product.unit}` : "—"}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <ForecastEvidenceBadge
-                              evidence={forecast?.forecastEvidence}
-                              confidence={forecast?.forecastConfidence}
-                            />
-                          </td>
+              <PaginatedList
+                items={selected}
+                resetKey={JSON.stringify([scope?.trainingStart, scope?.trainingEnd, limit])}
+                itemLabel="products"
+              >
+                {(pageItems) => (
+                  <div className="record-scroll" tabIndex={0}>
+                    <table
+                      aria-label="Top products for XGBoost"
+                      className="w-full min-w-[54rem] table-fixed text-left text-sm"
+                    >
+                      <colgroup>
+                        <col className="w-[8%]" />
+                        <col className="w-[32%]" />
+                        <col className="w-[17%]" />
+                        <col className="w-[23%]" />
+                        <col className="w-1/5" />
+                      </colgroup>
+                      <thead className="text-xs tracking-wide text-muted uppercase">
+                        <tr>
+                          <th scope="col" className="px-4 py-3 text-center font-medium">
+                            Rank
+                          </th>
+                          <th scope="col" className="px-4 py-3 font-medium">
+                            Product
+                          </th>
+                          <th scope="col" className="px-4 py-3 text-center font-medium">
+                            Past sales
+                          </th>
+                          <th scope="col" className="px-4 py-3 text-center font-medium">
+                            Expected daily sales
+                          </th>
+                          <th scope="col" className="px-4 py-3 text-center font-medium">
+                            Confidence
+                          </th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody>
+                        {pageItems.map(({ product, forecast, rank, trainingQuantity }) => {
+                          const current =
+                            forecast?.demandAvailable !== false &&
+                            !forecast?.forecastExpired &&
+                            !stale &&
+                            Number.isFinite(forecast?.dailyDemand);
+                          return (
+                            <tr key={product.id} className="border-t border-border">
+                              <td className="px-4 py-3 text-center tabular">{num(rank)}</td>
+                              <td className="px-4 py-3 [overflow-wrap:anywhere]">
+                                <p className="font-medium">{product.name}</p>
+                                <p className="text-xs text-muted">Product code: {product.sku}</p>
+                              </td>
+                              <td className="px-4 py-3 text-center tabular">
+                                {num(Number(trainingQuantity), 1)} {product.unit}
+                              </td>
+                              <td className="px-4 py-3 text-center tabular">
+                                {current ? `${num(forecast.dailyDemand, 1)} ${product.unit}` : "—"}
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <ForecastEvidenceBadge
+                                  evidence={forecast?.forecastEvidence}
+                                  confidence={forecast?.forecastConfidence}
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </PaginatedList>
             ) : (
               <p className="text-sm text-muted">
                 No active products were selected for this saved forecast.

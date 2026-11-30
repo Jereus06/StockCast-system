@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
@@ -114,7 +115,7 @@ function RestockPage() {
 
   return (
     <div className="page-enter mx-auto flex max-w-6xl flex-col gap-6">
-      <header>
+      <header className="page-heading">
         <h1 className="font-display text-3xl font-medium tracking-tight">
           Restocking recommendations
         </h1>
@@ -134,50 +135,71 @@ function RestockPage() {
           <Skeleton className="h-36" />
         </div>
       ) : products.length === 0 ? (
-        <p className="text-sm text-muted">
+        <p className="page-note text-sm text-muted">
           {canManageProducts
             ? "Add or activate products in Inventory to see restocking recommendations."
             : "No active products to assess. Ask the owner to add or activate products."}
         </p>
       ) : filteredProducts.length === 0 ? (
-        <p className="text-sm text-muted">No products match your search.</p>
+        <p className="page-note text-sm text-muted">No products match your search.</p>
       ) : (
         <>
           {missing.length > 0 && (
-            <section className="space-y-3">
+            <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
               <h2 className="font-display text-xl font-medium">Waiting for sales estimates</h2>
               <p className="text-sm text-muted">
                 Check these products' sales records and {refreshAdvice}. You can still record
                 deliveries in Inventory.
               </p>
-              <div
-                className="record-scroll space-y-3"
-                tabIndex={0}
-                role="region"
-                aria-label="Products waiting for estimates"
-              >
-                {missing.map((product) => (
-                  <div key={product.id} className="rounded-xl border border-border p-3">
-                    <p className="text-sm font-medium">{product.name}</p>
-                    <DemandEvidence forecast={result?.byProduct[product.id]} compact />
+              <PaginatedList items={missing} resetKey={productSearch} itemLabel="products">
+                {(pageItems) => (
+                  <div
+                    className="record-scroll space-y-3"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Products waiting for estimates"
+                  >
+                    {pageItems.map((product) => (
+                      <div key={product.id} className="rounded-xl border border-border p-3">
+                        <p className="text-sm font-medium">{product.name}</p>
+                        <DemandEvidence forecast={result?.byProduct[product.id]} compact />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </PaginatedList>
             </section>
           )}
-          <Section title="Order now" empty="No products are currently listed for ordering.">
+          <Section
+            resetKey={productSearch}
+            title="Order now"
+            empty="No products are currently listed for ordering."
+          >
             {groups.action.map(renderRow)}
           </Section>
-          <Section title="Watch list" empty="No products are getting low on stock.">
+          <Section
+            resetKey={productSearch}
+            title="Watch list"
+            empty="No products are getting low on stock."
+          >
             {groups.watch.map(renderRow)}
           </Section>
-          <Section title="Enough stock" empty="No products are in this group.">
+          <Section
+            resetKey={productSearch}
+            title="Enough stock"
+            empty="No products are in this group."
+          >
             {groups.healthy.map(renderRow)}
           </Section>
-          <Section title="No sales expected" empty="No products are in this group.">
+          <Section
+            resetKey={productSearch}
+            title="No sales expected"
+            empty="No products are in this group."
+          >
             {groups.zero.map(renderRow)}
           </Section>
           <Section
+            resetKey={productSearch}
             title="Sales estimate unavailable"
             empty={
               missing.length
@@ -200,10 +222,12 @@ function RestockPage() {
 }
 
 function Section({
+  resetKey,
   title,
   empty,
   children,
 }: {
+  resetKey: string;
   title: string;
   empty: string;
   children: ReactNode;
@@ -240,14 +264,18 @@ function Section({
       </button>
       {expanded &&
         (has ? (
-          <div
-            className="record-scroll grid gap-3"
-            tabIndex={0}
-            role="region"
-            aria-label={`${title} products`}
-          >
-            {items}
-          </div>
+          <PaginatedList items={items} resetKey={resetKey} itemLabel="products">
+            {(pageItems) => (
+              <div
+                className="record-scroll grid gap-3"
+                tabIndex={0}
+                role="region"
+                aria-label={`${title} products`}
+              >
+                {pageItems}
+              </div>
+            )}
+          </PaginatedList>
         ) : (
           <p className="text-sm text-muted">{empty}</p>
         ))}

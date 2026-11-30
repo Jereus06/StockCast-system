@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -340,37 +341,45 @@ export function CsvImportReview({
                 {guide.unresolvedProductCount > guide.unresolvedProducts.length &&
                   ` Showing the first ${guide.unresolvedProducts.length} of ${guide.unresolvedProductCount} unresolved identifiers; more appear after these are resolved.`}
               </p>
-              <div
-                className="record-scroll grid gap-3"
-                tabIndex={0}
-                role="region"
-                aria-label="Unrecognized product matches"
+              <PaginatedList
+                items={guide.unresolvedProducts}
+                resetKey={JSON.stringify([kind, options.mapping])}
+                itemLabel="available identifiers"
               >
-                {guide.unresolvedProducts.map((product) => (
-                  <div key={product.source} className="grid gap-1 text-sm">
-                    {product.source} · {product.reason} · {product.rows.toLocaleString()} rows
-                    <ProductMatchControl
-                      source={product.source}
-                      products={products}
-                      productId={
-                        Object.hasOwn(options.productMatches, product.source)
-                          ? options.productMatches[product.source]
-                          : ""
-                      }
-                      disabled={locked || cancelled || preparing}
-                      onChange={(id) =>
-                        onOptions({
-                          ...options,
-                          productMatches: {
-                            ...options.productMatches,
-                            [product.source]: id,
-                          },
-                        })
-                      }
-                    />
+                {(pageItems) => (
+                  <div
+                    className="record-scroll grid gap-3"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Unrecognized product matches"
+                  >
+                    {pageItems.map((product) => (
+                      <div key={product.source} className="grid gap-1 text-sm">
+                        {product.source} · {product.reason} · {product.rows.toLocaleString()} rows
+                        <ProductMatchControl
+                          source={product.source}
+                          products={products}
+                          productId={
+                            Object.hasOwn(options.productMatches, product.source)
+                              ? options.productMatches[product.source]
+                              : ""
+                          }
+                          disabled={locked || cancelled || preparing}
+                          onChange={(id) =>
+                            onOptions({
+                              ...options,
+                              productMatches: {
+                                ...options.productMatches,
+                                [product.source]: id,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </PaginatedList>
             </div>
           )}
           {kind === "sales" && selectedMatches.length > 0 && (
@@ -453,37 +462,48 @@ export function CsvImportReview({
         {preparing && " These counts will update when preparation finishes."}
       </p>
       {guide.convertedPreview.length > 0 && (
-        <div className="max-h-72 overflow-auto rounded-lg border border-border">
-          <table className="w-full text-left text-xs" aria-label="Converted CSV preview">
-            <thead>
-              <tr>
-                <th className="px-2 py-1">CSV record</th>
-                {guide.convertedHeaders.map((header) => (
-                  <th className="px-2 py-1" key={header}>
-                    {header}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {guide.convertedPreview.map((record) => (
-                <tr key={record.record} className="border-t border-border">
-                  <th className="px-2 py-1" scope="row">
-                    {record.record}
-                  </th>
-                  {record.fields.map((field, index) => (
-                    <td
-                      className="min-w-24 max-w-xs break-words whitespace-pre-wrap px-2 py-1"
-                      key={index}
-                    >
-                      {field || "—"}
-                    </td>
+        <PaginatedList
+          items={guide.convertedPreview}
+          resetKey={JSON.stringify([kind, options.mapping])}
+          itemLabel="preview rows"
+        >
+          {(pageItems) => (
+            <div
+              data-page-scroll
+              className="max-h-72 overflow-auto rounded-lg border border-border"
+            >
+              <table className="w-full text-left text-xs" aria-label="Converted CSV preview">
+                <thead>
+                  <tr>
+                    <th className="px-2 py-1">CSV record</th>
+                    {guide.convertedHeaders.map((header) => (
+                      <th className="px-2 py-1" key={header}>
+                        {header}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageItems.map((record) => (
+                    <tr key={record.record} className="border-t border-border">
+                      <th className="px-2 py-1" scope="row">
+                        {record.record}
+                      </th>
+                      {record.fields.map((field, index) => (
+                        <td
+                          className="min-w-24 max-w-xs break-words whitespace-pre-wrap px-2 py-1"
+                          key={index}
+                        >
+                          {field || "—"}
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </PaginatedList>
       )}
       <p className="text-xs text-muted">
         Preview shows up to 50 rows; long text is shortened. All rows are checked before upload.
@@ -501,33 +521,44 @@ export function CsvImportReview({
             )}
             {guide.issueCount > 0 && (
               <>
-                <div className="max-h-72 overflow-auto rounded-lg border border-border">
-                  <table className="w-full text-left text-xs" aria-label="CSV row errors">
-                    <thead>
-                      <tr>
-                        {["Record / line", "Field", "Original value", "Problem"].map((name) => (
-                          <th key={name} className="px-2 py-1">
-                            {name}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {guide.issuePreview.map((issue, index) => (
-                        <tr key={index} className="border-t border-border">
-                          <td className="px-2 py-1">
-                            {issue.record} / {issue.line}
-                          </td>
-                          <td className="px-2 py-1">{issue.field}</td>
-                          <td className="max-w-xs break-words whitespace-pre-wrap px-2 py-1">
-                            {issue.value}
-                          </td>
-                          <td className="px-2 py-1">{issue.message}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedList
+                  items={guide.issuePreview}
+                  resetKey={JSON.stringify([kind, options.mapping])}
+                  itemLabel="available issues"
+                >
+                  {(pageItems) => (
+                    <div
+                      data-page-scroll
+                      className="max-h-72 overflow-auto rounded-lg border border-border"
+                    >
+                      <table className="w-full text-left text-xs" aria-label="CSV row errors">
+                        <thead>
+                          <tr>
+                            {["Record / line", "Field", "Original value", "Problem"].map((name) => (
+                              <th key={name} className="px-2 py-1">
+                                {name}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageItems.map((issue, index) => (
+                            <tr key={index} className="border-t border-border">
+                              <td className="px-2 py-1">
+                                {issue.record} / {issue.line}
+                              </td>
+                              <td className="px-2 py-1">{issue.field}</td>
+                              <td className="max-w-xs break-words whitespace-pre-wrap px-2 py-1">
+                                {issue.value}
+                              </td>
+                              <td className="px-2 py-1">{issue.message}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </PaginatedList>
                 <p className="text-xs text-muted">
                   Showing at most 50 entries. Download the complete report for source record and
                   line details. Sales or stock records with missing required values must be

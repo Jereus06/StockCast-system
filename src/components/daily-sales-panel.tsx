@@ -1,3 +1,4 @@
+import { CategoryList } from "@/components/category-list";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -39,6 +40,10 @@ function shiftDay(value: string, amount: number) {
 export function DailySalesPanel() {
   const sales = useAppStore((state) => state.sales);
   const products = useAppStore((state) => state.products);
+  const categoryByProduct = useMemo(
+    () => new Map(products.map((product) => [product.id, product.category])),
+    [products],
+  );
   const timezone = useAppStore((state) => state.settings.timezone);
   const today = businessDateISO(timezone);
   const [mode, setMode] = useState<"day" | "range">("day");
@@ -96,7 +101,7 @@ export function DailySalesPanel() {
   return (
     <section aria-label="Daily sales" className="grid gap-5">
       <ImportRefreshNotice />
-      <div className="relative overflow-hidden rounded-3xl bg-primary text-primary-foreground">
+      <div className="relative overflow-hidden motorshop-panel rounded-3xl bg-ink text-primary-foreground">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -right-14 size-80 rounded-full border border-white/10"
@@ -108,11 +113,11 @@ export function DailySalesPanel() {
         <div className="relative grid gap-6 p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="mb-2 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/70 uppercase">
+              <p className="mb-2 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/90 uppercase">
                 <CalendarDays className="size-4" aria-hidden="true" /> Sales activity
               </p>
               <h2 className="font-display text-3xl font-medium tracking-tight">Daily sales</h2>
-              <p className="mt-2 text-sm text-white/75">
+              <p className="mt-2 text-sm text-white/90">
                 A clear look at what sold, on the dates you choose.
               </p>
             </div>
@@ -128,7 +133,7 @@ export function DailySalesPanel() {
                   "flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                   mode === "day"
                     ? "bg-surface text-primary shadow-sm"
-                    : "text-white/80 hover:bg-white/10",
+                    : "text-white/90 hover:bg-white/10",
                 )}
               >
                 <CalendarDays className="size-4" aria-hidden="true" />
@@ -142,7 +147,7 @@ export function DailySalesPanel() {
                   "flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                   mode === "range"
                     ? "bg-surface text-primary shadow-sm"
-                    : "text-white/80 hover:bg-white/10",
+                    : "text-white/90 hover:bg-white/10",
                 )}
               >
                 <CalendarRange className="size-4" aria-hidden="true" />
@@ -152,7 +157,7 @@ export function DailySalesPanel() {
           </div>
           <div className="flex flex-col justify-between gap-5 border-t border-white/15 pt-5 lg:flex-row lg:items-end">
             <div className="min-w-0">
-              <p className="text-xs text-white/75">
+              <p className="text-xs text-white/90">
                 {mode === "day" ? "Selected day" : "Selected period"}
               </p>
               <p
@@ -161,7 +166,7 @@ export function DailySalesPanel() {
               >
                 {heading}
               </p>
-              <p className="mt-2 text-xs text-white/75">Store dates · {timezone}</p>
+              <p className="mt-2 text-xs text-white/90">Store dates · {timezone}</p>
             </div>
             {mode === "day" ? (
               <div className="flex w-full items-end gap-2 lg:w-auto">
@@ -175,7 +180,7 @@ export function DailySalesPanel() {
                   <ChevronLeft className="size-5" aria-hidden="true" />
                 </button>
                 <div className="grid min-w-0 flex-1 gap-1.5 lg:w-44">
-                  <Label htmlFor="daily-sales-date" className="text-xs text-white/75">
+                  <Label htmlFor="daily-sales-date" className="text-xs text-white/90">
                     Sales date
                   </Label>
                   <Input
@@ -201,7 +206,7 @@ export function DailySalesPanel() {
             ) : (
               <div className="grid w-full grid-cols-2 gap-3 lg:w-80">
                 <div className="grid min-w-0 gap-1.5">
-                  <Label htmlFor="daily-sales-from" className="text-xs text-white/75">
+                  <Label htmlFor="daily-sales-from" className="text-xs text-white/90">
                     From date
                   </Label>
                   <Input
@@ -215,7 +220,7 @@ export function DailySalesPanel() {
                   />
                 </div>
                 <div className="grid min-w-0 gap-1.5">
-                  <Label htmlFor="daily-sales-to" className="text-xs text-white/75">
+                  <Label htmlFor="daily-sales-to" className="text-xs text-white/90">
                     To date
                   </Label>
                   <Input
@@ -411,86 +416,96 @@ export function DailySalesPanel() {
               </span>
             </div>
             {summary.products.length ? (
-              <div className="record-scroll" tabIndex={0}>
-                <table className="w-full text-left text-sm" aria-label="Products sold">
-                  <thead className="bg-surface-2/50 text-[11px] tracking-wide text-muted uppercase">
-                    <tr>
-                      <th scope="col" className="px-5 py-3 font-medium sm:pl-6">
-                        Date
-                      </th>
-                      <th scope="col" className="px-5 py-3 font-medium sm:pl-6">
-                        Product
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-medium">
-                        SKU
-                      </th>
-                      <th scope="col" className="min-w-24 px-4 py-3 text-center font-medium">
-                        Quantity
-                      </th>
-                      <th scope="col" className="min-w-20 py-3 pr-3 pl-4 font-medium">
-                        Unit
-                      </th>
-                      <th scope="col" className="px-5 py-3 text-center font-medium">
-                        Total amount
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summary.rows.map((product) => (
-                      <tr
-                        key={`${product.date}:${product.productId}`}
-                        className="border-t border-border transition-colors hover:bg-surface-2/40"
-                      >
-                        <td className="px-5 py-4 whitespace-nowrap text-muted sm:pl-6">
-                          <time dateTime={product.date}>
-                            {dayLabel(product.date, {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
-                          </time>
-                        </td>
-                        <td className="px-5 py-4 sm:pl-6">
-                          <div className="flex items-center gap-3">
-                            <span
-                              className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-primary sm:flex"
-                              aria-hidden="true"
-                            >
-                              <Package2 className="size-4" />
-                            </span>
-                            <span className="min-w-32 font-medium">
-                              {product.name}
-                              {!product.isActive && " (Inactive)"}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-4 text-xs whitespace-nowrap text-muted">
-                          {product.sku}
-                        </td>
-                        <td className="px-4 py-4 text-center font-medium tabular">
-                          {quantity(product.quantity)}
-                        </td>
-                        <td className="py-4 pr-3 pl-4 whitespace-nowrap text-muted">
-                          {product.unit}
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <span className="tabular">{peso(product.totalAmount)}</span>
-                          {product.unpricedCount > 0 && (
-                            <small className="block text-muted">
-                              Incomplete: {product.unpricedCount}{" "}
-                              {product.unpricedCount === 1 ? "sale has" : "sales have"} no saved
-                              price
-                            </small>
-                          )}
-                          <p className="mt-1 text-[11px] whitespace-nowrap text-muted">
-                            {quantity(product.quantity)} {product.unit} sold
-                          </p>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <CategoryList
+                items={summary.rows}
+                categoryFor={(item) => categoryByProduct.get(item.productId)}
+                resetKey={JSON.stringify([start, end, search])}
+                label="Daily sales categories"
+                itemLabel="rows"
+              >
+                {(pageItems) => (
+                  <div className="record-scroll category-scroll" tabIndex={0}>
+                    <table className="w-full text-left text-sm" aria-label="Products sold">
+                      <thead className="bg-surface-2/50 text-[11px] tracking-wide text-muted uppercase">
+                        <tr>
+                          <th scope="col" className="px-5 py-3 font-medium sm:pl-6">
+                            Date
+                          </th>
+                          <th scope="col" className="px-5 py-3 font-medium sm:pl-6">
+                            Product
+                          </th>
+                          <th scope="col" className="px-3 py-3 font-medium">
+                            SKU
+                          </th>
+                          <th scope="col" className="min-w-24 px-4 py-3 text-center font-medium">
+                            Quantity
+                          </th>
+                          <th scope="col" className="min-w-20 py-3 pr-3 pl-4 font-medium">
+                            Unit
+                          </th>
+                          <th scope="col" className="px-5 py-3 text-center font-medium">
+                            Total amount
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageItems.map((product) => (
+                          <tr
+                            key={`${product.date}:${product.productId}`}
+                            className="border-t border-border transition-colors hover:bg-surface-2/40"
+                          >
+                            <td className="px-5 py-4 whitespace-nowrap text-muted sm:pl-6">
+                              <time dateTime={product.date}>
+                                {dayLabel(product.date, {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })}
+                              </time>
+                            </td>
+                            <td className="px-5 py-4 sm:pl-6">
+                              <div className="flex items-center gap-3">
+                                <span
+                                  className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-primary sm:flex"
+                                  aria-hidden="true"
+                                >
+                                  <Package2 className="size-4" />
+                                </span>
+                                <span className="min-w-32 font-medium">
+                                  {product.name}
+                                  {!product.isActive && " (Inactive)"}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-4 text-xs whitespace-nowrap text-muted">
+                              {product.sku}
+                            </td>
+                            <td className="px-4 py-4 text-center font-medium tabular">
+                              {quantity(product.quantity)}
+                            </td>
+                            <td className="py-4 pr-3 pl-4 whitespace-nowrap text-muted">
+                              {product.unit}
+                            </td>
+                            <td className="px-5 py-4 text-center">
+                              <span className="tabular">{peso(product.totalAmount)}</span>
+                              {product.unpricedCount > 0 && (
+                                <small className="block text-muted">
+                                  Incomplete: {product.unpricedCount}{" "}
+                                  {product.unpricedCount === 1 ? "sale has" : "sales have"} no saved
+                                  price
+                                </small>
+                              )}
+                              <p className="mt-1 text-[11px] whitespace-nowrap text-muted">
+                                {quantity(product.quantity)} {product.unit} sold
+                              </p>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CategoryList>
             ) : (
               <div className="flex flex-col items-center px-5 py-12 text-center">
                 <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-surface-2 text-muted">

@@ -16,12 +16,19 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api, type SessionUser } from "@/lib/api";
 import { businessDateISO } from "@/lib/dates";
-import { quantity as formatQuantity } from "@/lib/format";
+import { peso, quantity as formatQuantity } from "@/lib/format";
 import { usePermissions } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
 import type { InventoryMovement, Product, StockMovementInput } from "@/lib/types";
 
 type EditableMovementType = "return" | "write_off";
+
+const purchaseCostFormat = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
 
 const movementLabels: Record<InventoryMovement["movementType"], string> = {
   opening_balance: "Opening balance",
@@ -93,7 +100,7 @@ export function StockMovementsPanel() {
 
   return (
     <div className="grid gap-4">
-      <Card className="relative overflow-hidden rounded-3xl border-primary bg-primary text-primary-foreground">
+      <Card className="relative overflow-hidden motorshop-panel rounded-3xl border-ink bg-ink text-primary-foreground">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -right-14 size-80 rounded-full border border-white/10"
@@ -108,7 +115,7 @@ export function StockMovementsPanel() {
             </span>
             <div>
               <CardTitle className="text-2xl sm:text-3xl">Returns & write-offs</CardTitle>
-              <CardDescription className="mt-2 max-w-xl text-white/75">
+              <CardDescription className="mt-2 max-w-xl text-white/90">
                 Return usable items to stock or remove damaged, expired, or lost items.
               </CardDescription>
             </div>
@@ -119,7 +126,7 @@ export function StockMovementsPanel() {
             {canRecordReturns && (
               <Button
                 variant="outline"
-                className="rounded-full border-white/20 bg-surface text-primary hover:bg-white focus-visible:ring-white/60"
+                className="rounded-full border-white/20 bg-surface text-primary hover:bg-surface-2 focus-visible:ring-white/60"
                 disabled={!activeProducts.length || saving}
                 onClick={() => setMovementType("return")}
               >
@@ -138,17 +145,17 @@ export function StockMovementsPanel() {
             )}
           </div>
           {!activeProducts.length && (
-            <p className="text-sm text-white/75">
+            <p className="text-sm text-white/90">
               An active product is required to record a movement.
             </p>
           )}
           {canRecordReturns && !canWriteOffStock && (
-            <p className="text-sm text-white/75">
+            <p className="text-sm text-white/90">
               Owners record write-offs and stock count adjustments.
             </p>
           )}
           {mode === "browser-demo" && (
-            <p className="text-sm text-white/75">Demo records · saved on this device.</p>
+            <p className="text-sm text-white/90">Demo records · saved on this device.</p>
           )}
         </CardContent>
       </Card>
@@ -306,9 +313,7 @@ export function StockMovementsPanel() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Export stock movements</DialogTitle>
-            <DialogDescription>
-              Choose whether to export one day or a date range.
-            </DialogDescription>
+            <DialogDescription>Choose whether to export one day or a date range.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-2">
@@ -427,6 +432,14 @@ function MovementRow({
   currentUserId?: string;
   currentUserName?: string;
 }) {
+  const hasPurchaseCost =
+    movement.purchaseUnitCost != null &&
+    Number.isFinite(movement.purchaseUnitCost) &&
+    movement.purchaseUnitCost >= 0 &&
+    movement.purchaseAmount != null &&
+    Number.isFinite(movement.purchaseAmount) &&
+    movement.purchaseAmount >= 0;
+
   return (
     <tr className="border-b border-border/60 align-top">
       <td className="p-3 pl-0">
@@ -452,6 +465,21 @@ function MovementRow({
       <td className="p-3 text-center tabular-nums">{formatQuantity(movement.balanceAfter)}</td>
       <td className="max-w-xs p-3 pr-0">
         {movement.dataOrigin === "demo" && <Badge variant="warning">Demo record</Badge>}
+        {movement.movementType === "receipt" && (
+          <div className="mt-2">
+            <p className="font-medium">
+              {hasPurchaseCost
+                ? `Restocking cost: ${peso(movement.purchaseAmount)}`
+                : "Cost not recorded"}
+            </p>
+            {hasPurchaseCost && (
+              <p className="mt-1 text-xs text-muted">
+                {purchaseCostFormat.format(movement.purchaseUnitCost!)} per{" "}
+                {product?.unit || "unit"}
+              </p>
+            )}
+          </div>
+        )}
         {movement.note && <p className="mt-2 whitespace-pre-wrap break-words">{movement.note}</p>}
         <p className="mt-2 text-xs text-muted">
           Recorded by{" "}
@@ -687,7 +715,7 @@ function StockMovementForm({
           </Label>
           <textarea
             id={`${id}-note`}
-            className="w-full rounded-lg border border-border bg-surface p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="w-full rounded-lg border border-border bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             rows={3}
             maxLength={500}
             required={movementType === "write_off"}

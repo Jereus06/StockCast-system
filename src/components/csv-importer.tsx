@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/paginated-list";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -413,7 +414,7 @@ export function CsvImporter(props: ImporterProps) {
               setText(event.target.value);
             }}
             rows={8}
-            className="w-full rounded-xl border border-border bg-surface p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="w-full rounded-xl border border-border bg-field p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             placeholder={props.placeholder}
           />
         </div>
@@ -541,30 +542,40 @@ export function CsvImporter(props: ImporterProps) {
             {summary.previewValuesTruncated &&
               " Long text and extra columns are shortened in this preview."}
           </p>
-          <div className="max-h-72 overflow-auto rounded-lg border border-border">
-            <table className="w-full text-left font-mono text-xs" aria-label="Uploaded CSV preview">
-              <tbody>
-                {summary.preview.map((record) => (
-                  <tr key={record.record} className="border-b border-border last:border-0">
-                    <th
-                      className="sticky left-0 bg-surface px-2 py-1 align-top text-muted"
-                      scope="row"
-                    >
-                      {record.record}
-                    </th>
-                    {record.fields.map((field, index) => (
-                      <td
-                        key={index}
-                        className="min-w-24 max-w-xs px-2 py-1 align-top break-words whitespace-pre-wrap"
-                      >
-                        {field}
-                      </td>
+          <PaginatedList items={summary.preview} resetKey={""} itemLabel="preview rows">
+            {(pageItems) => (
+              <div
+                data-page-scroll
+                className="max-h-72 overflow-auto rounded-lg border border-border"
+              >
+                <table
+                  className="w-full text-left font-mono text-xs"
+                  aria-label="Uploaded CSV preview"
+                >
+                  <tbody>
+                    {pageItems.map((record) => (
+                      <tr key={record.record} className="border-b border-border last:border-0">
+                        <th
+                          className="sticky left-0 bg-surface px-2 py-1 align-top text-muted"
+                          scope="row"
+                        >
+                          {record.record}
+                        </th>
+                        {record.fields.map((field, index) => (
+                          <td
+                            key={index}
+                            className="min-w-24 max-w-xs px-2 py-1 align-top break-words whitespace-pre-wrap"
+                          >
+                            {field}
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PaginatedList>
         </details>
       )}
       <p className="text-xs text-muted">

@@ -20,6 +20,13 @@ def sale_amount(quantity: Decimal, price: Decimal) -> Decimal:
         return quantity * price
 
 
+def purchase_amount(quantity: Decimal, unit_cost: Decimal) -> Decimal:
+    """Snapshot an actual delivery cost without using today's catalog price."""
+    with localcontext() as context:
+        context.prec = 36
+        return (quantity * unit_cost).quantize(Decimal("0.0000001"))
+
+
 class ApiModel(BaseModel):
     model_config = ConfigDict(
         alias_generator=lambda value: "".join(
@@ -29,9 +36,9 @@ class ApiModel(BaseModel):
     )
 
     def idempotency_payload(self):
-        """Preserve old retry hashes and distinguish omitted/default from explicit unknown prices."""
+        """Preserve old retry hashes and distinguish omitted/default from explicit unknown costs/prices."""
         payload = self.model_dump(mode="json")
-        for name in ("selling_price", "sales_amount"):
+        for name in ("selling_price", "sales_amount", "purchase_unit_cost"):
             if name not in self.model_fields_set:
                 payload.pop(name, None)
         if hasattr(self, "rows"):
@@ -103,8 +110,16 @@ class MovementCreate(ApiModel):
     product_id: UUID
     movement_date: date
     movement_type: str
-    quantity_delta: Decimal = Field(decimal_places=3)
+    quantity_delta: Decimal = Field(decimal_places=3, max_digits=18)
     note: str | None = Field(default=None, max_length=500)
+    purchase_unit_cost: Decimal | None = Field(default=None, ge=0, decimal_places=4, max_digits=18)
+
+    @model_validator(mode="after")
+    def receipt_cost(self):
+        if self.purchase_unit_cost is not None:
+            if self.movement_type != "receipt" or self.quantity_delta <= 0:
+                raise ValueError("Purchase unit cost is only allowed for a positive stock receipt")
+        return self
 
 
 class SettingsUpdate(ApiModel):
