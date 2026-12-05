@@ -41,7 +41,7 @@ async function openRestockGroups() {
 }
 
 async function openForecastDetails(card, text) {
-  const details = card.locator("details");
+  const details = card.locator("details").filter({ has: page.getByText(text) });
   await details.waitFor();
   const evidence = details.getByText(text);
   await evidence.waitFor({ state: "attached" });
@@ -234,9 +234,10 @@ try {
     has: page.getByRole("heading", { name: selectedProduct.name, exact: true }),
   });
   await selectedCard.getByText("High confidence", { exact: true }).waitFor();
-  await selectedCard
-    .getByText(new RegExp(`Tested on ${selectedEvidence.testObservations} past days\\.`))
-    .waitFor();
+  await openForecastDetails(
+    selectedCard,
+    new RegExp(`Tested on ${selectedEvidence.testObservations} past days\\.`),
+  );
   await selectedCard
     .getByLabel("Forecast range", { exact: true })
     .getByText("Past test coverage", { exact: true })
