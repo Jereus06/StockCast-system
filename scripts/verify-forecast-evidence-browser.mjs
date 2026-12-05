@@ -219,6 +219,17 @@ try {
   const selectedEvidence = tested.recommendations.find(
     (row) => row.productId === selectedProduct.id,
   ).forecastEvidence;
+  const forecastPicker = page.getByRole("button", {
+    name: "Choose all products or one product to forecast",
+    exact: true,
+  });
+  assert.equal((await forecastPicker.innerText()).trim(), "All products");
+  await page.getByLabel("Overall forecast insight", { exact: true }).waitFor();
+  await forecastPicker.click();
+  await page
+    .getByRole("listbox", { name: "Forecast products", exact: true })
+    .getByRole("option", { name: selectedProduct.name, exact: true })
+    .click();
   const selectedCard = page.locator("main div.rounded-2xl").filter({
     has: page.getByRole("heading", { name: selectedProduct.name, exact: true }),
   });
@@ -236,7 +247,7 @@ try {
     animations: "disabled",
   });
   checks.push(
-    "Forecasts visibly lists the real Top 5 training products in order, excluding insufficient history.",
+    "Forecasts defaults to All products, lists the real Top 5 training products, and opens the selected product's saved evidence.",
   );
 
   await request("/settings", "PUT", { ...settings, topNProducts: 8 });
