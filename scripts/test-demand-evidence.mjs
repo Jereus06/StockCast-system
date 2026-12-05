@@ -44,8 +44,14 @@ const server = await createServer({
         if (path.endsWith("/src/routes/forecasts.tsx")) {
           const openState = "const [open, setOpen] = useState(false);";
           const queryState = 'const [query, setQuery] = useState("");';
+          const selectionState = "productId: ALL_PRODUCTS,";
           assert.equal(code.split(openState).length, 2, "locate the product picker open state");
           assert.equal(code.split(queryState).length, 2, "locate the product picker search state");
+          assert.equal(
+            code.split(selectionState).length,
+            2,
+            "locate the initial product selection",
+          );
           return `import { uiState } from "demand-test-ui";\n${code
             .replace(
               openState,
@@ -54,7 +60,8 @@ const server = await createServer({
             .replace(
               queryState,
               'const [query, setQuery] = useState(uiState("forecastQuery", ""));',
-            )}`;
+            )
+            .replace(selectionState, 'productId: uiState("forecastProductId", ALL_PRODUCTS),')}`;
         }
       },
       load(id) {
@@ -149,9 +156,10 @@ function renderPage(
     restockExpanded = true,
     forecastPickerOpen,
     forecastQuery,
+    forecastProductId,
   } = {},
 ) {
-  setUiState({ restockExpanded, forecastPickerOpen, forecastQuery });
+  setUiState({ restockExpanded, forecastPickerOpen, forecastQuery, forecastProductId });
   setTestState({
     products: catalog,
     dataMode: mode,
@@ -316,7 +324,7 @@ test("enabled API schedules give staff truthful automatic status while keeping o
       markup,
       /<button\b[^>]*>Refresh forecasts<\/button>|The owner can refresh forecasts/,
     );
-    assert.doesNotMatch(markup, /0\/1|width:0%/);
+    assert.doesNotMatch(markup, />0\/1<\/p>|style="width:0%"/);
   }
   assert.match(
     renderPage(forecastsRoute, { forecast, schedule }),
@@ -858,9 +866,9 @@ test("Forecasts visibly includes the saved Top products selection and dates", ()
   assert.match(markup, /Product code: SYNTHETIC-001/);
 });
 
-test("Forecasts defaults to the saved first-ranked active product and has no Overall results view", () => {
+test("Forecasts defaults to All products and retains explicitly selected individual scores", () => {
   const top = { ...product, id: "saved-top-product", sku: "ZZZ-TOP", name: "Saved top product" };
-  const markup = renderPage(forecastsRoute, {
+  const options = {
     catalog: [product, top],
     diagnostics: {
       trainingScope: {
@@ -879,11 +887,16 @@ test("Forecasts defaults to the saved first-ranked active product and has no Ove
         [top.id]: { holdout: [], future: [], maMae: 2.5, maRmse: 2.8 },
       },
     },
-  });
+  };
+  const overall = renderPage(forecastsRoute, options);
+  assert.equal(selectedForecastProduct(overall), "All products");
+  assert.match(overall, /aria-label="Overall forecast insight"/);
+  assert.doesNotMatch(overall, /MAE 50\.5|RMSE 70\.7/);
+  const markup = renderPage(forecastsRoute, { ...options, forecastProductId: top.id });
   assert.equal(
     selectedForecastProduct(markup),
     top.name,
-    "saved rank wins over catalog order and sales quantities",
+    "an explicit selection opens that product's saved scores",
   );
   assert.match(markup, /<h3[^>]*>Saved top product<\/h3>/);
   assert.match(markup, /MAE 2\.5.*RMSE 2\.8/);
@@ -896,6 +909,7 @@ test("Forecasts skips inactive saved ranks and uses a stable forecast-bearing fa
   const fresh = { ...product, id: "fresh-product", sku: "AAA-FRESH", name: "Fresh product" };
   const byProduct = { [saved.id]: { holdout: [], future: [] } };
   const ranked = renderPage(forecastsRoute, {
+    forecastProductId: "removed-selection",
     catalog: [inactive, fresh, saved],
     diagnostics: {
       trainingScope: {
@@ -913,19 +927,27 @@ test("Forecasts skips inactive saved ranks and uses a stable forecast-bearing fa
     [fresh, saved],
     [saved, fresh],
   ]) {
-    const legacy = renderPage(forecastsRoute, { catalog, overallScores: { byProduct } });
+    const legacy = renderPage(forecastsRoute, {
+      catalog,
+      overallScores: { byProduct },
+      forecastProductId: "removed-selection",
+    });
     assert.equal(
       selectedForecastProduct(legacy),
       saved.name,
       "a saved forecast precedes an unforecasted product",
     );
-    const untrained = renderPage(forecastsRoute, { catalog, result: false });
+    const untrained = renderPage(forecastsRoute, {
+      catalog,
+      result: false,
+      forecastProductId: "removed-selection",
+    });
     assert.equal(
       selectedForecastProduct(untrained),
       fresh.name,
       "no saved ranking uses stable product codes",
     );
-    assert.match(untrained, /No forecast yet/);
+    assert.match(untrained, /No current sales estimate is available/);
     assert.doesNotMatch(untrained, /Overall results/);
   }
 });
@@ -947,18 +969,23 @@ test("Forecasts searchable picker exposes the current selection and filters name
     name: "Archived product",
     isActive: false,
   };
-  const options = { catalog: [product, other, inactive], forecast: { holdout: [], future: [] } };
+  const options = {
+    catalog: [product, other, inactive],
+    forecast: { holdout: [], future: [] },
+    forecastProductId: product.id,
+  };
   const closed = renderPage(forecastsRoute, options);
-  assert.match(closed, /aria-haspopup="listbox" aria-expanded="false"/);
+  assert.match(closed, /aria-haspopup="listbox"[^>]*aria-expanded="false"/);
   assert.equal(selectedForecastProduct(closed), product.name);
   assert.doesNotMatch(closed, /role="listbox"|aria-label="Search forecast products"/);
 
   const opened = renderPage(forecastsRoute, { ...options, forecastPickerOpen: true });
-  assert.match(opened, /aria-haspopup="listbox" aria-expanded="true"/);
+  assert.match(opened, /aria-haspopup="listbox"[^>]*aria-expanded="true"/);
   assert.match(opened, /aria-label="Search forecast products"/);
   const list = opened.match(/<div\b[^>]*role="listbox"[^>]*>([\s\S]*?)<\/div>/)?.[1];
   assert.ok(list);
-  assert.equal((list.match(/role="option"/g) ?? []).length, 2);
+  assert.equal((list.match(/role="option"/g) ?? []).length, 3);
+  assert.match(list, /All products[\s\S]*Combined forecast by counting unit/);
   assert.match(list, /role="option" aria-selected="true"[^>]*>Synthetic practice rice<\/button>/);
   assert.match(list, /role="option" aria-selected="false"[^>]*>Sample cooking oil<\/button>/);
   assert.doesNotMatch(list, /Archived product/);
@@ -970,7 +997,7 @@ test("Forecasts searchable picker exposes the current selection and filters name
       forecastQuery,
     }).match(/<div\b[^>]*role="listbox"[^>]*>([\s\S]*?)<\/div>/)?.[1];
     assert.ok(filtered);
-    assert.equal((filtered.match(/role="option"/g) ?? []).length, 1);
+    assert.equal((filtered.match(/role="option"/g) ?? []).length, 2);
     assert.match(filtered, />Sample cooking oil<\/button>/);
     assert.doesNotMatch(filtered, /Synthetic practice rice|Archived product/);
   }
@@ -980,7 +1007,8 @@ test("Forecasts searchable picker exposes the current selection and filters name
     forecastQuery: "missing-product",
   }).match(/<div\b[^>]*role="listbox"[^>]*>([\s\S]*?)<\/div>/)?.[1];
   assert.match(empty, /No products match your search/);
-  assert.doesNotMatch(empty, /role="option"/);
+  assert.equal((empty.match(/role="option"/g) ?? []).length, 1);
+  assert.match(empty, /All products/);
 });
 
 test("Top products explains fewer eligible products without filling fake slots", () => {
@@ -1026,6 +1054,7 @@ test("Moving Average score descriptions retain saved settings during a replaceme
       ["serving", "Records or settings changed."],
     ]) {
       const markup = renderPage(forecastsRoute, {
+        forecastProductId: product.id,
         mode,
         status,
         message,
@@ -1045,6 +1074,7 @@ test("Moving Average score descriptions retain saved settings during a replaceme
     }
   }
   const updated = renderPage(forecastsRoute, {
+    forecastProductId: product.id,
     forecast: { holdout: [], future: [] },
     settings: { maWindow: 30 },
     diagnostics: { maWindow: 30 },
@@ -1062,6 +1092,7 @@ test("a saved fourteen-day Moving Average can retain thirty tested days without 
     reason: "Low past error across 30 consecutive tested days.",
   };
   const markup = renderPage(forecastsRoute, {
+    forecastProductId: product.id,
     settings: { maWindow: 14, forecastHorizon: 30 },
     diagnostics: { maWindow: 14 },
     forecast: {
@@ -1092,6 +1123,7 @@ test("a saved fourteen-day Moving Average can retain thirty tested days without 
 test("legacy results disclose an unknown Moving Average window without substituting current settings", () => {
   for (const mode of ["api", "browser-demo"]) {
     const markup = renderPage(forecastsRoute, {
+      forecastProductId: product.id,
       mode,
       forecast: { holdout: [], future: [] },
       settings: { maWindow: 30 },
@@ -1099,7 +1131,11 @@ test("legacy results disclose an unknown Moving Average window without substitut
     assert.match(markup, /Sales window unavailable for these results/);
     assert.doesNotMatch(markup, /Uses the previous (?:7|30) days of sales|Displayed results used/);
   }
-  const loading = renderPage(forecastsRoute, { result: false, settings: { maWindow: 30 } });
+  const loading = renderPage(forecastsRoute, {
+    forecastProductId: product.id,
+    result: false,
+    settings: { maWindow: 30 },
+  });
   assert.match(loading, /Averages recent daily sales/);
   assert.doesNotMatch(loading, /Sales window unavailable|Uses the previous 30 days of sales/);
 });
@@ -1119,6 +1155,7 @@ test("overview withholds mixed-unit pooled scores while Forecasts opens individu
     }
     const other = { ...product, id: "other-unit", sku: "ZZZ-002", unit: "litre" };
     const markup = renderPage(forecastsRoute, {
+      forecastProductId: product.id,
       mode,
       catalog: [other, product],
       diagnostics: { comparisonMixedUnits: true, comparisonWinnerAvailable: false },
