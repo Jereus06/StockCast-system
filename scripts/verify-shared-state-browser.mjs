@@ -618,6 +618,13 @@ try {
   assert.equal((await saveSettings(b)).status(), 200);
   await waitForSettings(a.page, { maWindow: 28 });
   await a.page.getByRole("link", { name: "Forecasts", exact: true }).click();
+  await a.page
+    .getByRole("button", { name: "Choose all products or one product to forecast", exact: true })
+    .click();
+  await a.page
+    .getByRole("listbox", { name: "Forecast products", exact: true })
+    .getByRole("option", { name: products[0].name, exact: true })
+    .click();
   const mismatch = a.page.getByText(
     "These results use 7 days of sales. Refresh to use your new 28-day setting.",
     { exact: true },

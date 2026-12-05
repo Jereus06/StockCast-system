@@ -152,6 +152,37 @@ async function mount({ role = "owner", mode = "api", overrides = {} } = {}) {
   };
   const jsx = (type, props) =>
     typeof type === "function" ? type(props) : { type, props: props ?? {} };
+  const paginationModules = {
+    react: hooks,
+    "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
+    "@/components/ui/pagination": { Pagination: "Pagination" },
+  };
+  for (const [name, path] of [
+    ["@/lib/use-pagination", "src/lib/use-pagination.ts"],
+    ["@/components/paginated-list", "src/components/paginated-list.tsx"],
+  ]) {
+    const output = {};
+    const source = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
+    vm.runInNewContext(
+      ts.transpileModule(source, {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+          jsx: ts.JsxEmit.ReactJSX,
+        },
+        fileName: path,
+      }).outputText,
+      {
+        exports: output,
+        require(name) {
+          if (paginationModules[name]) return paginationModules[name];
+          throw new Error(`Unexpected pagination import: ${name}`);
+        },
+      },
+      { filename: path },
+    );
+    paginationModules[name] = output;
+  }
   const exports = {};
   vm.runInNewContext(
     compiled,
@@ -172,6 +203,7 @@ async function mount({ role = "owner", mode = "api", overrides = {} } = {}) {
           };
         if (name === "@/lib/api") return { api: apiMock };
         if (name === "@/lib/store") return { useAppStore: (selector) => selector(state) };
+        if (name === "@/components/paginated-list") return paginationModules[name];
         if (name === "@/lib/permissions")
           return {
             getPermissions,
@@ -323,6 +355,31 @@ test("owner staff list distinguishes loading, failure with retry, and ready empt
   assert.match(h.text(), /No staff accounts are listed\./);
   assert.doesNotMatch(h.text(), /Staff lookup unavailable|Loading staff access/);
   h.button("Refresh staff list");
+});
+
+test("staff pagination keeps later accounts reachable and targets the selected account", async () => {
+  const staff = Array.from({ length: 25 }, (_, index) => ({
+    ...members[1],
+    id: `page-staff-${index}`,
+    displayName: `Page staff ${String(index).padStart(2, "0")}`,
+    email: `staff-${index}@example.test`,
+  }));
+  const h = await mount({ overrides: { members: async () => [members[0], ...staff] } });
+  await settle();
+  h.render();
+  const pagination = () => h.nodes().find((node) => node.type === "Pagination");
+  assert.equal(pagination().props.totalItems, 25);
+  assert.equal(pagination().props.totalPages, 2);
+  assert.match(h.text(), /Page staff 00/);
+  assert.doesNotMatch(h.text(), /Page staff 20/);
+  pagination().props.onPageChange(1);
+  h.render();
+  assert.match(h.text(), /Page staff 20/);
+  assert.doesNotMatch(h.text(), /Page staff 00/);
+  h.button("Disable").props.onClick();
+  await settle();
+  h.render();
+  assert.deepEqual(h.calls.setMemberActive, [[staff[20].id, false]]);
 });
 
 test("owners see staff controls while staff retain password maintenance without loading members", async () => {

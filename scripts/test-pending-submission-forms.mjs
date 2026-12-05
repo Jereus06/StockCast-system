@@ -6,6 +6,7 @@ import vm from "node:vm";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { salePricing } from "../src/lib/sale-pricing.ts";
+import { receiptPricing } from "../src/lib/receipt-costs.ts";
 import { generateProductSku } from "../src/lib/product-sku.ts";
 
 const product = {
@@ -201,6 +202,7 @@ async function mount(
           };
         if (name === "@/lib/dates") return { businessDateISO: () => state.businessDay };
         if (name === "@/lib/sale-pricing") return { salePricing };
+        if (name === "@/lib/receipt-costs") return { receiptPricing };
         if (name === "@/lib/format") return { num: String, peso: String, quantity: String };
         if (name === "@/lib/product-sku") return { generateProductSku };
         if (name === "@/lib/use-product-photos")
@@ -325,7 +327,7 @@ async function mountPicker(patch = {}) {
     picker.render();
   };
   picker.options = () => picker.nodes().filter((node) => node.props.role === "option");
-  picker.key = (key, target) => {
+  picker.key = (key, target = { closest: () => null }) => {
     let prevented = false;
     picker
       .find((node) => typeof node.props.onKeyDown === "function")
@@ -401,7 +403,12 @@ test("product search leaves Home and End to text editing while retaining option 
   const picker = await mountPicker();
   picker.open();
   picker.change("sale-product-search", "Synthetic");
-  const searchTarget = { value: "Synthetic", selectionStart: 4, selectionEnd: 4 };
+  const searchTarget = {
+    value: "Synthetic",
+    selectionStart: 4,
+    selectionEnd: 4,
+    closest: () => null,
+  };
   picker.input("sale-product-search").props.ref.current = searchTarget;
   const highlighted = () => picker.input("sale-product-search").props["aria-activedescendant"];
   assert(picker.key("ArrowDown", searchTarget));
@@ -417,11 +424,38 @@ test("product search leaves Home and End to text editing while retaining option 
     assert.equal(picker.input("sale-product-search").props.value, "Synthetic");
     assert.deepEqual(picker.choices, []);
   }
-  const triggerTarget = {};
+  const triggerTarget = { closest: () => null };
   assert(picker.key("Home", triggerTarget));
   assert.equal(highlighted(), picker.options()[0].props.id);
   assert(picker.key("End", triggerTarget));
   assert.equal(highlighted(), secondOption);
+});
+
+test("product picker pagination keeps later products reachable without hijacking pagination keys", async () => {
+  const products = Array.from({ length: 45 }, (_, index) => ({
+    ...product,
+    id: `page-product-${index}`,
+    sku: `PAGE-${index}`,
+    name: `Page product ${index}`,
+  }));
+  const picker = await mountPicker({ products, value: products[0].id });
+  picker.open();
+  assert.equal(picker.options().length, 20);
+  const paginationTarget = {
+    closest: (selector) => (selector === "[data-picker-pagination]" ? {} : null),
+  };
+  assert.equal(picker.key("ArrowDown", paginationTarget), false);
+  assert.deepEqual(picker.choices, []);
+  assert(picker.key("End"));
+  assert.equal(picker.options().length, 5);
+  assert.equal(picker.options().at(-1).props["data-product-id"], products[44].id);
+  assert(picker.key("Home"));
+  assert.equal(picker.options()[0].props["data-product-id"], products[0].id);
+  picker.find((node) => node.type === "Pagination").props.onPageChange(1);
+  picker.render();
+  assert.equal(picker.options()[0].props["data-product-id"], products[20].id);
+  assert(picker.key("Enter"));
+  assert.deepEqual(picker.choices, [products[20].id]);
 });
 
 test("product picker retains a disappeared retry product, omits inactive choices, and respects disabled state", async () => {
@@ -596,6 +630,41 @@ test("receipt retries retain captured date and key when product disappears, whil
   assert.equal(form.button().props.disabled, true);
   await form.submit();
   assert.equal(form.requests.length, 3);
+});
+
+test("receipt retries retain the actual purchase cost and cost edits start a new request", async () => {
+  const form = await mount("src/components/receive-stock-dialog.tsx", "ReceiveStockForm", {
+    extra: "export { ReceiveStockForm };",
+    props: { product, currentProduct: product },
+  });
+  form.change("recv-qty", "2");
+  form.change("recv-cost", "12.3456");
+  await form.submit();
+  const first = form.requests[0];
+  assert.equal(first.args[2].purchaseUnitCost, 12.3456);
+  form.props.currentProduct = { ...product, unitCost: 99 };
+  form.render();
+  assert.equal(form.input("recv-cost").props.value, "12.3456");
+  await form.submit();
+  assert.deepEqual(form.requests[1], first);
+  form.change("recv-cost", "0");
+  await form.submit();
+  assert.equal(form.requests[2].args[2].purchaseUnitCost, 0);
+  assert.notEqual(form.requests[2].args[2].idempotencyKey, first.args[2].idempotencyKey);
+});
+
+test("blank and invalid receipt costs cannot submit a delivery", async () => {
+  for (const cost of ["", "-1", "1.00001", "Infinity"]) {
+    const form = await mount("src/components/receive-stock-dialog.tsx", "ReceiveStockForm", {
+      extra: "export { ReceiveStockForm };",
+      props: { product, currentProduct: product },
+    });
+    form.change("recv-qty", "2");
+    form.change("recv-cost", cost);
+    await form.submit();
+    assert.equal(form.requests.length, 0, `invalid cost ${cost} is not submitted`);
+    assert.equal(form.notices.at(-1).kind, "error");
+  }
 });
 
 test("the receipt wrapper keeps the same form mounted when a product becomes inactive or missing", async () => {
