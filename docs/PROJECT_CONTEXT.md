@@ -11,8 +11,11 @@ pagination, receipt purchase costs, and All products forecast view were added. T
 and pending-form test harnesses now load the real pagination and receipt-pricing modules;
 synthetic keyboard events provide the DOM `closest` behavior used by pagination controls.
 Forecast evidence tests exercise the current All products default and explicitly select a
-product when checking individual scores. The real API/browser forecast verifier also checks
-the combined default before opening an individual product's saved evidence. Existing visibility, permissions, retry, and
+product when checking individual scores. The browser forecast verifier checks the combined
+default before opening an individual product's saved evidence, and the shared-state verifier
+selects a product before checking its saved Moving Average window. Guided CSV verification
+visits all three pages of the bounded fifty-row previews and retains the complete error
+download check. Existing visibility, permissions, retry, and
 missing-evidence checks remain enforced.
 
 Additional synthetic regressions verify later staff/product pages, delivery purchase-cost

@@ -197,6 +197,26 @@ try {
       timeout: state === "idle" ? importTimeout : 30_000,
     });
   };
+  const checkPreviewPages = async (tableName, itemLabel) => {
+    const table = importer().getByRole("table", { name: tableName, exact: true });
+    const pages = importer().getByRole("navigation", { name: `${itemLabel} pages`, exact: true });
+    const rows = [];
+    for (let index = 0; index < 3; index++) {
+      const start = index * 20 + 1;
+      const end = Math.min(start + 19, 50);
+      await pages.getByText(`${start}–${end} of 50 ${itemLabel}`, { exact: true }).waitFor();
+      const visible = await table.locator("tbody tr").allTextContents();
+      assert.equal(visible.length, end - start + 1);
+      rows.push(...visible);
+      if (index < 2) await pages.getByRole("button", { name: "Next", exact: true }).click();
+    }
+    assert.equal(rows.length, 50, "all fifty bounded preview records remain reachable");
+    assert.equal(new Set(rows).size, 50, "pages do not repeat the same preview records");
+    assert.equal(await pages.getByRole("button", { name: "Next", exact: true }).isDisabled(), true);
+    for (let index = 0; index < 2; index++)
+      await pages.getByRole("button", { name: "Previous", exact: true }).click();
+    await pages.getByText(`1–20 of 50 ${itemLabel}`, { exact: true }).waitFor();
+  };
   const upload = async (text, name = "synthetic.csv", activation = "click") => {
     const chooserPromise = page.waitForEvent("filechooser");
     const button = importer().getByRole("button", { name: "Choose CSV file", exact: true });
@@ -366,10 +386,7 @@ try {
   await waitState("error");
   assert.equal(await importer().getByRole("alert").count(), 0);
   await importDetails();
-  assert.equal(
-    await importer().getByRole("table", { name: "CSV row errors" }).locator("tbody tr").count(),
-    50,
-  );
+  await checkPreviewPages("CSV row errors", "available issues");
   const downloadEvent = page.waitForEvent("download");
   await importer().getByRole("button", { name: "Download complete error report" }).click();
   const download = await downloadEvent,
@@ -426,13 +443,7 @@ try {
   await upload(large, "synthetic-100000.csv");
   await waitState("ready");
   assert.match(await importer().innerText(), /100,000 records ready to import/);
-  assert.equal(
-    await importer()
-      .getByRole("table", { name: "Converted CSV preview" })
-      .locator("tbody tr")
-      .count(),
-    50,
-  );
+  await checkPreviewPages("Converted CSV preview", "preview rows");
   const largeResponse = writeResponse("/data-imports");
   await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
   const largeResult = await (await largeResponse).json();
@@ -464,9 +475,7 @@ try {
   const overlapResult = await (await overlapResponse).json();
   assert.equal(overlapResult.data.acceptedRows, 1);
   assert.equal(overlapResult.data.rejectedRows, 1);
-  assert.deepEqual(overlapResult.data.errors, [
-    { row: 1, code: "duplicate_source_record_key" },
-  ]);
+  assert.deepEqual(overlapResult.data.errors, [{ row: 1, code: "duplicate_source_record_key" }]);
   // The POST commits before importSales reloads all 100,000+ saved rows. The
   // warning is emitted only after that refresh, so use the import-operation
   // budget rather than the default timeout for a small UI interaction.
@@ -884,9 +893,9 @@ try {
   );
 
   await importer().getByRole("button", { name: "Paste CSV", exact: true }).click();
-  await importer().getByLabel("Paste CSV text", { exact: true }).fill(
-    "Date,SKU,Quantity,Source Record Key\n2026-10-07,SYN-001,1,provenance:pasted",
-  );
+  await importer()
+    .getByLabel("Paste CSV text", { exact: true })
+    .fill("Date,SKU,Quantity,Source Record Key\n2026-10-07,SYN-001,1,provenance:pasted");
   await waitState("ready");
   const pastedResponse = writeResponse("/data-imports");
   await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
