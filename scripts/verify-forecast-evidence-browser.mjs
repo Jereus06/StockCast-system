@@ -40,6 +40,14 @@ async function openRestockGroups() {
   }
 }
 
+async function assertRestockEvidenceHidden(card) {
+  assert.equal(await card.locator("details").count(), 0);
+  assert.doesNotMatch(
+    await card.innerText(),
+    /Not tested on past sales yet|Tested on \d+ past days|Average error|Days with missing records|Small past error|Results are from an older forecast/,
+  );
+}
+
 async function openForecastDetails(card, text) {
   const details = card.locator("details").filter({ has: page.getByText(text) });
   await details.waitFor();
@@ -106,8 +114,8 @@ try {
   const untrainedCard = restockCard(product.name);
   await openRestockGroups();
   await untrainedCard.getByText("Low confidence", { exact: true }).waitFor();
-  await openForecastDetails(untrainedCard, /Not tested on past sales yet/);
-  checks.push("Usable untrained history shows Low confidence with an explicit no-test reason.");
+  await assertRestockEvidenceHidden(untrainedCard);
+  checks.push("Usable untrained history shows Low confidence without exposing detailed evidence on Restock.");
 
   const settings = await request("/settings");
   await request("/settings", "PUT", { ...settings, topNProducts: 5 });
@@ -191,17 +199,14 @@ try {
   const testedCard = restockCard(product.name);
   await openRestockGroups();
   await testedCard.getByText("High confidence", { exact: true }).waitFor();
-  await openForecastDetails(
-    testedCard,
-    new RegExp(`Tested on ${evidence.testObservations} past days\\.`),
-  );
+  await assertRestockEvidenceHidden(testedCard);
   await page.screenshot({
     path: `${output}/tested-restock.png`,
     fullPage: true,
     animations: "disabled",
   });
   checks.push(
-    "Completed Python worker results show High confidence from measured past errors, with saved test days.",
+    "Completed Python worker results show the High confidence badge while detailed evidence stays off Restock.",
   );
 
   await page.goto(base + "/forecasts", { waitUntil: "domcontentloaded" });
@@ -220,7 +225,7 @@ try {
     (row) => row.productId === selectedProduct.id,
   ).forecastEvidence;
   const forecastPicker = page.getByRole("button", {
-    name: "Choose all products or one product to forecast",
+    name: "View forecasts for all products or one product",
     exact: true,
   });
   assert.equal((await forecastPicker.innerText()).trim(), "All products");
@@ -266,14 +271,14 @@ try {
   const staleCard = restockCard("Updated synthetic test product");
   await openRestockGroups();
   await staleCard.getByText("Refresh needed", { exact: true }).waitFor();
-  await openForecastDetails(staleCard, /Results are from an older forecast/);
+  await assertRestockEvidenceHidden(staleCard);
   assert.equal(await page.getByText("High confidence", { exact: true }).count(), 0);
   await page.screenshot({
     path: `${output}/stale-restock.png`,
     fullPage: true,
     animations: "disabled",
   });
-  checks.push("A product change downgrades the label without erasing the older test evidence.");
+  checks.push("A product change shows Refresh needed without exposing outdated evidence on Restock.");
   assert.deepEqual(errors, []);
   console.log(`Passed ${checks.length} real API/PostgreSQL/browser forecast-evidence checks.`);
 } catch (error) {
