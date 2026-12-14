@@ -570,14 +570,14 @@ try {
     .filter({ has: a.page.getByText(products[0].name, { exact: true }) })
     .first();
   const statistic = (label) => card.getByText(label, { exact: true }).locator("..").locator("dd");
-  await statistic("Stock on hand").getByText("5 piece", { exact: true }).waitFor();
+  await statistic("In stock now").getByText("5 piece", { exact: true }).waitFor();
   assert.equal(
     (
       await card
         .getByText("Suggested order", { exact: true })
         .locator("..")
         .locator("span")
-        .last()
+        .nth(1)
         .innerText()
     ).trim(),
     "21",
@@ -619,7 +619,7 @@ try {
   await waitForSettings(a.page, { maWindow: 28 });
   await a.page.getByRole("link", { name: "Forecasts", exact: true }).click();
   await a.page
-    .getByRole("button", { name: "Choose all products or one product to forecast", exact: true })
+    .getByRole("button", { name: "View forecasts for all products or one product", exact: true })
     .click();
   await a.page
     .getByRole("listbox", { name: "Forecast products", exact: true })
