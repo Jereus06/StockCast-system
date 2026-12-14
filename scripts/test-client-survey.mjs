@@ -421,7 +421,7 @@ test("owner summary/CSV and server means remain separate from staff own feedback
   assert.ok(
     owner
       .nodes()
-      .some((node) => node.type === "a" && elementText(node) === "Download submitted CSV"),
+      .some((node) => node.type === "a" && elementText(node) === "Download feedback (CSV)"),
   );
   owner.unmount();
   const staff = await mount({ role: "staff" });

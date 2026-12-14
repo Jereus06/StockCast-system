@@ -219,6 +219,10 @@ async function mount(
           return { forecastRefreshAdvice: () => "refresh the forecast" };
         if (name === "@/components/forecast-context") return { useForecast: () => forecast };
         if (name === "@/lib/csv-preparation") return { CSV_API_ROW_LIMITS: {} };
+        if (name === "@/lib/record-filters")
+          return { validRecordDateRange: (from, to, today) => Boolean((!from || from <= today) && (!to || to <= today) && (!from || !to || from <= to)) };
+        if (name === "@/lib/report-download")
+          return { downloadCsv: () => {} };
         if (name === "@tanstack/react-router") return { createFileRoute: () => () => ({}) };
         if (name === "sonner")
           return {

@@ -982,7 +982,7 @@ test("Forecasts searchable picker exposes the current selection and filters name
   const list = opened.match(/<div\b[^>]*role="listbox"[^>]*>([\s\S]*?)<\/div>/)?.[1];
   assert.ok(list);
   assert.equal((list.match(/role="option"/g) ?? []).length, 3);
-  assert.match(list, /All products[\s\S]*Combined forecast by counting unit/);
+  assert.match(list, /All products[\s\S]*Predictions grouped by unit/);
   assert.match(list, /role="option" aria-selected="true"[^>]*>Synthetic practice rice<\/button>/);
   assert.match(list, /role="option" aria-selected="false"[^>]*>Sample cooking oil<\/button>/);
   assert.doesNotMatch(list, /Archived product/);

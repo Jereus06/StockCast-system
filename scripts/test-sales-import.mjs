@@ -327,7 +327,10 @@ test("inventory retry keeps its explicit key after a committed write loses its r
       }),
     );
   };
-  await assert.rejects(store.getState().importInventory(rows, key), /response lost/);
+  await assert.rejects(
+    store.getState().importInventory(rows, key),
+    /did not receive a response/,
+  );
   assert.equal(stock, 10);
   assert.equal(
     store.getState().products[0].currentStock,

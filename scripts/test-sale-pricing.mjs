@@ -93,7 +93,7 @@ test("both import paths retain actual prices and attributes with independent SKU
   const converted = guided(csv, "sales");
   assert.deepEqual(converted.issues, []);
   assert.equal(converted.data.rows[0].sellingPrice, 3.4567);
-  assert(converted.convertedHeaders.includes("Sales Amount"));
+  assert(converted.convertedHeaders.includes("Total sale amount"));
   assert(converted.convertedPreview[0].fields.includes("7.3454875"));
   const inventory =
     "SKU,Product,Category,Unit,On Hand,Lead Time,Safety Stock,Unit Cost,Selling Price,Brand,Model,Size\nCABLE-1,Synthetic cable,Cable,pc,10,0,0,1.1234,3.4567,Synthetic,M1,USB-C 1m\nCABLE-2,Synthetic cable,Cable,pc,10,0,0,2,4,Synthetic,M2,USB-C 2m";

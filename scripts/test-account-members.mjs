@@ -376,7 +376,7 @@ test("staff pagination keeps later accounts reachable and targets the selected a
   h.render();
   assert.match(h.text(), /Page staff 20/);
   assert.doesNotMatch(h.text(), /Page staff 00/);
-  h.button("Disable").props.onClick();
+  h.button("Block sign-in").props.onClick();
   await settle();
   h.render();
   assert.deepEqual(h.calls.setMemberActive, [[staff[20].id, false]]);
@@ -508,7 +508,7 @@ test("pending member changes guard duplicate writes and reload after committed d
   restore();
   h.render();
   assert.deepEqual(h.calls.setMemberActive, [["synthetic-staff", false]]);
-  assert.equal(h.button("Disabling…").props.disabled, true);
+  assert.equal(h.button("Blocking sign-in…").props.disabled, true);
   assert.equal(h.button("Allow sign-in").props.disabled, true);
   assert.equal(h.calls.members.length, 1, "do not reload before the write commits");
   h.fill("Current password", "current-password");
@@ -530,7 +530,7 @@ test("pending member changes guard duplicate writes and reload after committed d
   );
   await settle();
   h.render();
-  assert.doesNotMatch(h.text(), /Disabling/);
+  assert.doesNotMatch(h.text(), /Blocking sign-in/);
   const restores = h
     .nodes()
     .filter((node) => node.type === "Button" && elementText(node) === "Allow sign-in");
@@ -540,7 +540,7 @@ test("pending member changes guard duplicate writes and reload after committed d
   restoreDisabled();
   h.render();
   assert.deepEqual(h.calls.setMemberActive[1], ["synthetic-staff", true]);
-  assert.equal(h.button("Restoring…").props.disabled, true);
+  assert.equal(h.button("Allowing sign-in…").props.disabled, true);
   await settle();
   h.render();
   assert.equal(h.calls.members.length, 3);

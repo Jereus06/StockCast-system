@@ -155,7 +155,7 @@ test("a count retry confirms the first correction without replacing current stoc
     };
     await assert.rejects(
       useAppStore.getState().updateProduct(product.id, { currentStock: 8 }, "count-retry"),
-      /lost count response/,
+      /did not receive a response/,
     );
     databaseStock = 7;
     if (refreshed) useAppStore.setState({ products: [{ ...product, currentStock: 7 }] });
@@ -206,7 +206,7 @@ test("a product creation replay reads one current product without duplicating a 
     };
     await assert.rejects(
       useAppStore.getState().addProduct(creation, "creation-retry"),
-      /lost creation response/,
+      /did not receive a response/,
     );
     if (preloaded) useAppStore.setState({ products: [{ ...created, currentStock: 15 }] });
     await useAppStore.getState().addProduct(creation, "creation-retry");
@@ -750,7 +750,7 @@ test("inactive products, excessive write-offs and unsupported quantity precision
   const state = useAppStore.getState();
   await assert.rejects(
     state.recordStockMovement({ ...input, movementType: "write_off", quantityDelta: -11 }),
-    /negative/,
+    /remove more stock/,
   );
   await assert.rejects(
     state.recordStockMovement({ ...input, quantityDelta: 0.0001 }),
@@ -1305,13 +1305,13 @@ test("owner controls render while staff retains permitted stock actions and audi
       ]) {
         assert.ok(productsMarkup.includes(action), `owner sees ${action}`);
       }
-      assert.match(movementsMarkup, /Write off stock/);
+      assert.match(movementsMarkup, /Remove damaged or lost stock/);
     } else {
       assert.doesNotMatch(
         productsMarkup,
         /Add product|Import inventory|Edit details|Correct stock count|>Deactivate<|>Delete</,
       );
-      assert.doesNotMatch(movementsMarkup, /Write off stock/);
+      assert.doesNotMatch(movementsMarkup, /Remove damaged or lost stock/);
     }
   }
   const staff = getPermissions("api", { ...session, role: "staff" });

@@ -163,7 +163,10 @@ for (const kind of ["network", "permission"]) {
       if (kind === "network") throw new TypeError("Synthetic connection unavailable");
       return new Response(JSON.stringify({ detail: "Synthetic request refused" }), { status: 403 });
     };
-    await assert.rejects(store.getState().signOut(), /Synthetic/);
+    await assert.rejects(
+      store.getState().signOut(),
+      kind === "network" ? /did not receive a response/ : /Synthetic/,
+    );
     assert.equal(store.getState().session, before.session);
     assert.equal(store.getState().products, before.products);
     assert.equal(store.getState().settings, before.settings);

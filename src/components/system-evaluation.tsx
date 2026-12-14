@@ -488,7 +488,7 @@ function StatisticsTable({
     <div className="grid gap-2">
       <p className="text-sm">
         {statistics.participantCount} participants · {statistics.validResponseCount} rated answers ·
-        Average rating{" "}
+        Weighted mean{" "}
         {statistics.overallWeightedMean == null ? "—" : num(statistics.overallWeightedMean, 2)} / 5
       </p>
       <div className="overflow-x-auto">
