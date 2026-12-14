@@ -2,7 +2,6 @@ import { PaginatedList } from "@/components/paginated-list";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { DemandEvidence } from "@/components/demand-evidence";
 import { ForecastEvidenceBadge } from "@/components/forecast-evidence-badge";
 import { useForecast } from "@/components/forecast-context";
 import { ReceiveStockDialog } from "@/components/receive-stock-dialog";
@@ -360,18 +359,6 @@ function RestockCard({
             </p>
           )}
           {notice && <p className="text-sm text-muted">{notice}</p>}
-          {(available || evidence) && (
-            <DemandEvidence
-              fallbackReason={row.fallbackReason ?? forecast?.fallbackReason}
-              unavailableReason={row.unavailableReason ?? forecast?.unavailableReason}
-              unknownDays={row.unknownDays ?? forecast?.unknownDays}
-              excludedDays={row.excludedDays ?? forecast?.excludedDays}
-              qualityWarnings={row.qualityWarnings ?? forecast?.qualityWarnings}
-              forecastEvidence={evidence}
-              forecastConfidence={confidence}
-              compact
-            />
-          )}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 pt-2 text-sm sm:grid-cols-4">
             <Stat label="In stock now" value={`${num(p.currentStock)} ${p.unit}`} />
             <Stat label="Expected daily sales" value={available ? num(row.dailyDemand, 1) : "—"} />
