@@ -198,8 +198,8 @@ try {
   await page.getByRole("button", { name: "Record sale", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   assert.equal(await dialog.getByLabel("Actual selling price per pc (PHP)").inputValue(), "19.125");
-  await dialog.getByLabel("Date", { exact: true }).fill("2026-11-19");
-  await dialog.getByLabel("Quantity", { exact: true }).fill("2");
+  await dialog.getByLabel("Sale date", { exact: true }).fill("2026-11-19");
+  await dialog.getByLabel("Quantity sold", { exact: true }).fill("2");
   await dialog.getByLabel("Actual selling price per pc (PHP)").fill("12.3456");
   await dialog.getByRole("button", { name: "Save sale", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });

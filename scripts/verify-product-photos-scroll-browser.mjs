@@ -667,7 +667,7 @@ try {
   await saleProduct.focus();
   await saleProduct.press("End");
   assert(await saleOptions.evaluate((element) => element.scrollTop > 0));
-  await saleDialog.getByLabel("Date", { exact: true }).click();
+  await saleDialog.getByLabel("Sale date", { exact: true }).click();
   assert.equal(await saleSearch.count(), 0, "Outside click closes only the dropdown");
   await saleDialog.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Record sale", exact: true }).click();

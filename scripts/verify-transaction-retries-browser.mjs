@@ -434,7 +434,7 @@ try {
   }
   async function openSale(qty) {
     await page.getByRole("button", { name: "Record sale", exact: true }).first().click();
-    await dialog().getByLabel("Quantity", { exact: true }).fill(String(qty));
+    await dialog().getByLabel("Quantity sold", { exact: true }).fill(String(qty));
   }
   async function expandProductCategory() {
     const summary = page.locator("details > summary").filter({ hasText: product.category }).first();
@@ -500,7 +500,7 @@ try {
   async function openBaseSale(quantity, date = "2026-10-15") {
     await openSale(quantity);
     await selectSaleProduct(product.id);
-    await dialog().getByLabel("Date", { exact: true }).fill(date);
+    await dialog().getByLabel("Sale date", { exact: true }).fill(date);
   }
   async function selectSaleProduct(productId) {
     const picker = dialog().getByLabel("Product", { exact: true });
@@ -639,7 +639,7 @@ try {
 
   await openSale(5);
   assert.equal(
-    await dialog().getByLabel("Date", { exact: true }).getAttribute("max"),
+    await dialog().getByLabel("Sale date", { exact: true }).getAttribute("max"),
     "2026-10-15",
   );
   await failed("Save sale");
@@ -700,7 +700,7 @@ try {
   await openSale(1);
   loseResponse = true;
   await failed("Save sale");
-  await dialog().getByLabel("Quantity", { exact: true }).fill("2");
+  await dialog().getByLabel("Quantity sold", { exact: true }).fill("2");
   await save("Save sale");
   await dialog().waitFor({ state: "hidden" });
   assert.notEqual(requests[8].key, requests[9].key);
@@ -709,11 +709,11 @@ try {
 
   const requestCount = requests.length;
   await openSale(1);
-  await dialog().getByLabel("Date", { exact: true }).fill("2026-10-17");
+  await dialog().getByLabel("Sale date", { exact: true }).fill("2026-10-17");
   await save("Save sale");
   assert.equal(
     await dialog()
-      .getByLabel("Date", { exact: true })
+      .getByLabel("Sale date", { exact: true })
       .evaluate((input) => input.validity.rangeOverflow),
     true,
   );
@@ -758,7 +758,7 @@ try {
     await dialog().getByRole("button", { name: "Close", exact: true }).click();
   }
   await openSale(1);
-  await dialog().getByLabel("Date", { exact: true }).fill("2026-10-16");
+  await dialog().getByLabel("Sale date", { exact: true }).fill("2026-10-16");
   loseResponse = true;
   await failed("Save sale");
   await page.evaluate(async () => {
@@ -836,13 +836,13 @@ try {
     false,
   );
   await dialog()
-    .getByText("Retrying checks whether this movement was saved and refreshes current stock.", {
+    .getByText("Trying again checks whether this change was already saved and updates the stock shown here.", {
       exact: true,
     })
     .waitFor();
   assert.equal(
     await dialog()
-      .getByText(/After write-off:/)
+      .getByText(/Stock after removal:/)
       .count(),
     0,
   );
@@ -935,7 +935,7 @@ try {
         form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
       );
     await dialog().getByRole("alert").waitFor();
-    assert.match(await dialog().getByRole("alert").innerText(), /future/i);
+    assert.match(await dialog().getByRole("alert").innerText(), /today's date or an earlier date/i);
     assert.equal(requests.length, requestsBeforeFuture);
     assert.equal(stock, stockBeforeFuture);
     console.log(
@@ -1035,7 +1035,7 @@ try {
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
     );
   await dialog().getByRole("alert").waitFor();
-  assert.match(await dialog().getByRole("alert").innerText(), /future/i);
+  assert.match(await dialog().getByRole("alert").innerText(), /today's date or an earlier date/i);
   assert.equal(requests.length, beforeEditedFutureRetryCount);
 
   await dialog().getByLabel("Reason for removing stock").fill("Synthetic timezone retry");
@@ -1300,7 +1300,7 @@ try {
   await setProductActive(product.id, true);
   await setCatalogStock(20);
   await openSale(5);
-  await dialog().getByLabel("Date", { exact: true }).fill("2026-10-15");
+  await dialog().getByLabel("Sale date", { exact: true }).fill("2026-10-15");
   loseResponse = true;
   await failed("Save sale");
   const inactiveSale = requests.at(-1);
@@ -1329,7 +1329,7 @@ try {
   await failed("Save sale");
   const saleBeforeInactiveEdit = requests.at(-1);
   await setProductActive(product.id, false);
-  await dialog().getByLabel("Quantity", { exact: true }).fill("4");
+  await dialog().getByLabel("Quantity sold", { exact: true }).fill("4");
   const beforeBlockedSaleEdit = requests.length;
   assert.equal(
     await dialog().getByLabel("Product", { exact: true }).getAttribute("data-product-id"),
@@ -1338,7 +1338,7 @@ try {
   await submitHandler();
   assert.equal(requests.length, beforeBlockedSaleEdit);
   await selectSaleProduct(alternateId);
-  await dialog().getByLabel("Quantity", { exact: true }).fill("2");
+  await dialog().getByLabel("Quantity sold", { exact: true }).fill("2");
   await save("Save sale");
   await dialog().waitFor({ state: "hidden" });
   assert.notEqual(requests.at(-1).key, saleBeforeInactiveEdit.key);
@@ -1450,23 +1450,23 @@ try {
   await failed("Save sale");
   const timezoneSale = requests.at(-1);
   await setTimezone("America/Los_Angeles");
-  assert.equal(await dialog().getByLabel("Date", { exact: true }).getAttribute("max"), null);
-  await dialog().getByLabel("Quantity", { exact: true }).fill("4");
+  assert.equal(await dialog().getByLabel("Sale date", { exact: true }).getAttribute("max"), null);
+  await dialog().getByLabel("Quantity sold", { exact: true }).fill("4");
   assert.equal(
-    await dialog().getByLabel("Date", { exact: true }).getAttribute("max"),
+    await dialog().getByLabel("Sale date", { exact: true }).getAttribute("max"),
     "2026-10-15",
   );
   const beforeEditedFuture = requests.length;
   await save("Save sale");
   assert.equal(
     await dialog()
-      .getByLabel("Date", { exact: true })
+      .getByLabel("Sale date", { exact: true })
       .evaluate((input) => input.validity.rangeOverflow),
     true,
   );
   await submitHandler();
   assert.equal(requests.length, beforeEditedFuture);
-  await dialog().getByLabel("Quantity", { exact: true }).fill("5");
+  await dialog().getByLabel("Quantity sold", { exact: true }).fill("5");
   await save("Save sale");
   await dialog().waitFor({ state: "hidden" });
   assert.equal(requests.at(-1).key, timezoneSale.key);
@@ -1555,7 +1555,7 @@ try {
   assert.deepEqual(requests.at(-1).input, unsavedFutureSale.input);
   assert.equal(saved.has(unsavedFutureSale.key), false);
   assert.equal(stock, 20);
-  await dialog().getByLabel("Date", { exact: true }).fill("2026-10-15");
+  await dialog().getByLabel("Sale date", { exact: true }).fill("2026-10-15");
   await save("Save sale");
   await dialog().waitFor({ state: "hidden" });
   assert.notEqual(requests.at(-1).key, unsavedFutureSale.key);
@@ -1582,8 +1582,8 @@ try {
     assert.equal(requests.length, beforeNewSessionSubmit);
   } else await openSale(1);
   await selectSaleProduct(alternateId);
-  await dialog().getByLabel("Quantity", { exact: true }).fill("1");
-  await dialog().getByLabel("Date", { exact: true }).fill("2026-10-15");
+  await dialog().getByLabel("Quantity sold", { exact: true }).fill("1");
+  await dialog().getByLabel("Sale date", { exact: true }).fill("2026-10-15");
   await save("Save sale");
   await dialog().waitFor({ state: "hidden" });
   assert.notEqual(requests.at(-1).key, formerSessionSale.key);
