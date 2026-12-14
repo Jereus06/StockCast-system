@@ -30,12 +30,15 @@ function StrategiesPage() {
       className={"page-enter mx-auto grid gap-6 " + (tab === "guide" ? "max-w-6xl" : "max-w-3xl")}
     >
       <header className="page-heading">
-        <h1 className="font-display text-3xl">Strategies</h1>
+        <h1 className="font-display text-3xl">Help & feedback</h1>
+        <p className="mt-2 text-sm">
+          Learn how to use StockCast or answer the system evaluation questionnaire.
+        </p>
       </header>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList
           className="w-full max-w-full justify-start overflow-x-auto"
-          aria-label="Strategies sections"
+          aria-label="Help and feedback sections"
         >
           <TabsTrigger className="shrink-0" value="guide">
             User guide

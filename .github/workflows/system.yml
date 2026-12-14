@@ -90,6 +90,8 @@ jobs:
           docker compose exec -T database pg_restore -U stockcast -d stockcast_restore_check --exit-on-error < backups/*.dump
           restored_count=$(docker compose exec -T database psql -U stockcast -d stockcast_restore_check -tAc "SELECT count(*) FROM products WHERE sku='SMOKE-PERSIST'")
           test "$restored_count" = 1
+      - name: Verify automatic backups and restoration with a disposable database
+        run: node scripts/verify-automatic-backup.mjs
       - name: Check records survive removing and recreating containers
         run: |
           npm run stop

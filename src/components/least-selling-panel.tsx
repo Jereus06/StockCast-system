@@ -41,7 +41,7 @@ export function LeastSellingPanel() {
   const isLeastSelling = ranking === "least";
   const title = isLeastSelling ? "Least selling items" : "Best selling items";
   const description = isLeastSelling
-    ? "Active products ranked within each category by total quantity sold, with products that have no sales first."
+    ? "Active products ranked within each category by total quantity sold, with products that have no recorded sales first."
     : "Active products ranked within each category by total quantity sold, with the highest-selling items first.";
 
   return (
@@ -92,7 +92,7 @@ export function LeastSellingPanel() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             aria-label="Search selling items"
-            placeholder="Search by name, SKU or category"
+            placeholder="Search by name, product code or category"
             className="rounded-xl pr-3 pl-10 [&::-webkit-search-cancel-button]:appearance-none"
           />
         </div>
@@ -121,7 +121,7 @@ export function LeastSellingPanel() {
                         Product
                       </th>
                       <th scope="col" className="px-4 py-3 font-medium">
-                        SKU
+                        Product code (SKU)
                       </th>
                       <th
                         scope="col"
@@ -144,9 +144,9 @@ export function LeastSellingPanel() {
                         <td className="px-4 py-3 text-muted [overflow-wrap:anywhere]">
                           {product.sku}
                         </td>
-                        <td className="px-4 py-3 text-center tabular">{quantity(sold)}</td>
+                        <td className="px-4 py-3 text-center tabular">{quantity(sold)} {product.unit}</td>
                         <td className="px-4 py-3 text-center tabular">
-                          {quantity(product.currentStock)}
+                          {quantity(product.currentStock)} {product.unit}
                         </td>
                       </tr>
                     ))}
@@ -162,6 +162,9 @@ export function LeastSellingPanel() {
               : "No active products are available."}
           </p>
         )}
+        <p className="mt-3 text-xs text-muted">
+          Uses all saved sales. Counting units are shown beside quantities; boxes, pieces, and other units are not converted.
+        </p>
       </CardContent>
     </Card>
   );

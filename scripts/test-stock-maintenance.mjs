@@ -432,7 +432,7 @@ test("a lost write-off can retry after stock refreshes to zero, but changed subm
   ]) {
     await assert.rejects(
       useAppStore.getState().recordStockMovement({ ...writeOff, ...changed }),
-      /negative/,
+      /remove more stock than is available/,
     );
   }
   assert.equal(posts.length, 1, "changed submissions never bypass local stock validation");
@@ -440,7 +440,7 @@ test("a lost write-off can retry after stock refreshes to zero, but changed subm
   assert.deepEqual(posts[0], posts[1], "normalized notes identify the same submitted request");
   assert.equal(useAppStore.getState().products[0].currentStock, 0);
   assert.equal(useAppStore.getState().inventoryMovements.length, 1);
-  await assert.rejects(useAppStore.getState().recordStockMovement(writeOff), /negative/);
+  await assert.rejects(useAppStore.getState().recordStockMovement(writeOff), /remove more stock than is available/);
   assert.equal(posts.length, 2, "a completed submission no longer grants the pending retry bypass");
 });
 
@@ -633,7 +633,7 @@ test("pending write-off retry permission belongs to its original session", async
     };
     await assert.rejects(useAppStore.getState().recordStockMovement(writeOff), /Response lost/);
     useAppStore.setState({ session: nextSession, products: [{ ...product, currentStock: 0 }] });
-    await assert.rejects(useAppStore.getState().recordStockMovement(writeOff), /negative/);
+    await assert.rejects(useAppStore.getState().recordStockMovement(writeOff), /remove more stock than is available/);
     assert.equal(posts, 1, "another session cannot reuse an earlier session's pending payload");
   }
 });
@@ -742,7 +742,7 @@ test("staff can record returns and receipts while owner management calls are rej
     () => state.importSales([]),
     () => state.updateSettings({ coverDays: 3 }),
   ])
-    await assert.rejects(operation(), /Owner role required/);
+    await assert.rejects(operation(), /Only the store owner can do this/);
   assert.equal(requests, 2);
 });
 

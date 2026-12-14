@@ -1,0 +1,6 @@
+{
+  "sshHost": "stockcast-backup",
+  "remoteDirectory": "/srv/stockcast-backups",
+  "localDirectory": "laptop-copies",
+  "maxAgeHours": 48
+}

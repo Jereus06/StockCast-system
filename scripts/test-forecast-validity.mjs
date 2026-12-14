@@ -65,7 +65,7 @@ test("a partially passed horizon withholds yesterday's average until reloaded", 
   assert.equal(current.recommendations[0].forecastExpired, false);
   assert.equal(current.recommendations[0].demandAvailable, false);
   assert.equal(current.recommendations[0].suggested_quantity, "0");
-  assert.match(current.recommendations[0].unavailableReason, /Business date changed/);
+  assert.match(current.recommendations[0].unavailableReason, /A new day has started/);
   assert.equal(current.predictions.at(-1).predictionDate, "2026-10-04");
 });
 

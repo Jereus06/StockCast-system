@@ -195,6 +195,13 @@ backup/restore or import when transferring to a host.
 
 ## Back up and check recovery
 
+Optional automatic backups now support a Docker Compose server and verified SFTP
+downloads to a Windows laptop. Enable the server's `backups` profile and configure
+the laptop schedule using the [automatic backup setup](docs/SETUP_AND_OPERATIONS.md#automatic-server-backups-with-a-separate-windows-laptop-copy).
+They are not active until configured. The laptop must be on, signed in, and
+connected to receive its separate copy; database backups do not include private
+configuration or trained model files.
+
 Run `npm run backup`. This produces a PostgreSQL custom-format dump that preserves tables, records,
 and migration checksums. Copy the dump and your private configuration to your chosen backup
 location. Copy trained model files separately:

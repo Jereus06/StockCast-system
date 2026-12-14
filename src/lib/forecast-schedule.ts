@@ -51,9 +51,9 @@ export function forecastProgressMessage(
   if (options.error) return options.error;
   const advice = forecastRefreshAdvice("api", options.canRefreshForecast, data?.forecastSchedule);
   if (data?.expired)
-    return `Forecast expired${data.forecastThrough ? ` after ${data.forecastThrough}` : ""}; review recent sales and ${advice}.`;
-  if (options.dateChanged) return "A new day has started. Waiting for today's recommendations.";
+    return `The forecast period ended${data.forecastThrough ? ` on ${data.forecastThrough}` : ""}. Check recent sales and ${advice}.`;
+  if (options.dateChanged) return "A new day has started. Waiting for today's stock suggestions.";
   if (data?.run)
-    return `Forecast saved through ${data.forecastThrough ?? data.run.finalTestEnd}${data.stale ? `. Sales records or settings changed; ${advice}.` : ""}`;
+    return `The saved forecast ends on ${data.forecastThrough ?? data.run.finalTestEnd}${data.stale ? `. Sales records or settings changed; ${advice}.` : "."}`;
   return `Using a basic sales estimate. Record sales, then ${advice}.`;
 }

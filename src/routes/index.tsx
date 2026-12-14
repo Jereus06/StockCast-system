@@ -75,7 +75,7 @@ function Overview() {
           <p className="brand-eyebrow">Your store at a glance</p>
           <h1>{storeName}</h1>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/90">
-            Sales, stock, and the road ahead. Keep track of today and plan your next restock.
+            Check your sales and stock, then plan what to order next.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Button asChild>
@@ -105,7 +105,7 @@ function Overview() {
           value={ready ? num(restock.length) : null}
           hint={
             stockouts.length
-              ? `${stockouts.length} already at zero`
+              ? `${stockouts.length} out of stock`
               : unavailableCount
                 ? `${unavailableCount} ${unavailableCount === 1 ? "product needs" : "products need"} a current sales estimate`
                 : restock.length
@@ -115,7 +115,7 @@ function Overview() {
         />
         <Kpi
           icon={Wallet}
-          label="Inventory value"
+          label="Stock value at purchase cost"
           value={peso(inventoryValue)}
           hint={`${products.length} ${products.length === 1 ? "product" : "products"}, valued at purchase cost`}
         />
@@ -138,11 +138,11 @@ function Overview() {
         />
         <Kpi
           icon={Clock3}
-          label="Forecast horizon"
+          label="Days ahead predicted"
           value={result ? (hasDisplayedHorizon ? `${displayedHorizon} days` : "Unavailable") : null}
           hint={
             result
-              ? `${result.diagnostics.trainedProductCount} products using XGBoost`
+              ? `${result.diagnostics.trainedProductCount} products using ${mode === "browser-demo" ? "the demo forecasting method" : "XGBoost"}`
               : "Waiting for forecasts"
           }
           action={
@@ -150,7 +150,7 @@ function Overview() {
               <p className="mt-2 text-xs text-muted">
                 Saved setting: {forecastHorizon} days.{" "}
                 {status === "training"
-                  ? "Forecast refresh is pending."
+                  ? "Waiting for the updated forecast."
                   : "Applies to the next forecast refresh."}
               </p>
             ) : undefined
@@ -164,12 +164,12 @@ function Overview() {
             <CardTitle className="flex items-center gap-2">
               <BarChart3 className="size-5" /> Sales forecasting
             </CardTitle>
-            <CardDescription>See expected sales for each product.</CardDescription>
+            <CardDescription>See predictions of how much each product may sell.</CardDescription>
           </CardHeader>
           <CardContent>
             <Button size="sm" className="gap-1" asChild>
               <Link to="/forecasts">
-                Open forecasting <ArrowRight className="size-3" />
+                Open forecasts <ArrowRight className="size-3" />
               </Link>
             </Button>
           </CardContent>
@@ -182,7 +182,7 @@ function Overview() {
             <CardDescription>Review sales totals and top products.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button size="sm" variant="outline" className="gap-1" asChild>
+            <Button size="sm" className="gap-1" asChild>
               <Link to="/sales-report">
                 Open sales report <ArrowRight className="size-3" />
               </Link>
@@ -195,7 +195,7 @@ function Overview() {
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-3">
             <div>
-              <CardTitle>Restock queue</CardTitle>
+              <CardTitle>Products to restock</CardTitle>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/restock">
@@ -220,8 +220,8 @@ function Overview() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{row.product.name}</p>
                     <p className="text-xs text-muted">
-                      On hand {num(row.product.currentStock)} {row.product.unit} · threshold{" "}
-                      {num(Math.ceil(row.reorderPoint))} · order {num(row.reorderQty)}
+                      In stock: {num(row.product.currentStock)} {row.product.unit} · order when stock
+                      reaches {num(Math.ceil(row.reorderPoint))} · suggested order: {num(row.reorderQty)}
                     </p>
                   </div>
                   <StatusBadge status={row.status} />
@@ -231,15 +231,15 @@ function Overview() {
               <p className="text-sm text-muted">
                 {products.length === 0
                   ? canManageProducts
-                    ? "No active products to assess. Add or activate inventory and record sales history."
-                    : "No active products to assess. Ask the owner to add or activate products."
+                    ? "No active products yet. Add products or make existing products active in Inventory, then record sales."
+                    : "No active products yet. Ask the owner to add products or make existing products active."
                   : expired
-                    ? `Saved predictions have expired. Review recent sales and ${refreshAdvice} before using reorder advice.`
+                    ? `The saved forecast period has ended. Check recent sales and ${refreshAdvice} before planning orders.`
                     : unavailableCount
-                      ? "Current reorder advice is unavailable for part of the catalog. Check Forecasts before planning restocks."
+                      ? "Some products do not have current order suggestions. Check Forecasts before planning purchases."
                       : zeroDemand.length === available.length && available.length > 0
                         ? "No sales are currently expected. How long stock will last cannot be estimated."
-                        : "No current reorder recommendations. Check the watch list before planning purchases."}
+                        : "No products are currently suggested for ordering. Check the stock watch list before planning purchases."}
               </p>
             )}
           </CardContent>
@@ -369,9 +369,10 @@ function MetricBar({
       </div>
       <p className="mt-1 text-sm text-muted tabular">Average error: {metric(mae)}</p>
       <details className="mt-2 text-xs text-muted">
-        <summary className="cursor-pointer text-primary">Technical details</summary>
+        <summary className="cursor-pointer text-primary">About these error scores</summary>
         <p className="mt-2">
-          MAE {metric(mae)} · RMSE {metric(rmse)}. RMSE gives more weight to large mistakes.
+          MAE (average error): {metric(mae)}. RMSE: {metric(rmse)}. RMSE gives more weight to large
+          mistakes. Lower scores mean closer past predictions.
         </p>
       </details>
     </div>

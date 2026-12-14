@@ -40,8 +40,8 @@ const NAV = [
   { to: "/forecasts", label: "Forecasts", icon: LineChart },
   { to: "/sales-report", label: "Sales report", icon: FileText },
   { to: "/inventory", label: "Inventory", icon: Warehouse },
-  { to: "/data-quality", label: "Data Review", icon: ClipboardCheck },
-  { to: "/methodology", label: "Strategies", icon: BookOpen },
+  { to: "/data-quality", label: "Check sales records", icon: ClipboardCheck },
+  { to: "/methodology", label: "Help & feedback", icon: BookOpen },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -135,7 +135,7 @@ function ShellLayout({ children }: { children: ReactNode }) {
           </div>
           <SidebarStore />
           <p className="px-6 pt-7 pb-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
-            Workspace
+            Store tools
           </p>
           <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1.5 px-3 pb-6">
             {NAV.map((item) => (
@@ -284,7 +284,15 @@ function MobileNavLink({
       >
         <Icon className="size-[19px]" strokeWidth={1.8} />
       </span>
-      <span>{to === "/sales-report" ? "Sales" : to === "/data-quality" ? "Review" : label}</span>
+      <span>
+        {to === "/sales-report"
+          ? "Sales"
+          : to === "/data-quality"
+            ? "Check sales"
+            : to === "/methodology"
+              ? "Help"
+              : label}
+      </span>
     </Link>
   );
 }

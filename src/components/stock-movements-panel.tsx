@@ -14,8 +14,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { api, type SessionUser } from "@/lib/api";
+import { RecordDateFilter } from "@/components/record-date-filter";
+import type { SessionUser } from "@/lib/api";
 import { businessDateISO } from "@/lib/dates";
+import { validRecordDateRange } from "@/lib/record-filters";
+import { downloadCsv } from "@/lib/report-download";
 import { peso, quantity as formatQuantity } from "@/lib/format";
 import { usePermissions } from "@/lib/permissions";
 import { useAppStore } from "@/lib/store";
@@ -31,12 +34,12 @@ const purchaseCostFormat = new Intl.NumberFormat("en-PH", {
 });
 
 const movementLabels: Record<InventoryMovement["movementType"], string> = {
-  opening_balance: "Opening balance",
+  opening_balance: "Starting stock",
   sale: "Sale",
   receipt: "Delivery",
   return: "Return",
-  write_off: "Write-off",
-  adjustment: "Stock count adjustment",
+  write_off: "Damaged or lost stock",
+  adjustment: "Stock count correction",
 };
 
 export function StockMovementsPanel() {
@@ -47,15 +50,16 @@ export function StockMovementsPanel() {
   const refresh = useAppStore((s) => s.refreshInventoryMovements);
   const session = useAppStore((s) => s.session);
   const mode = useAppStore((s) => s.dataMode);
+  const settings = useAppStore((s) => s.settings);
+  const today = businessDateISO(settings.timezone);
   const { canRecordReturns, canWriteOffStock } = usePermissions();
   const [movementType, setMovementType] = useState<EditableMovementType | null>(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
-  const [exportFrom, setExportFrom] = useState("");
-  const [exportTo, setExportTo] = useState("");
-  const [exportReminderOpen, setExportReminderOpen] = useState(false);
-  const [exportMode, setExportMode] = useState<"day" | "range">("day");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const validDates = validRecordDateRange(from, to, today);
   const [page, setPage] = useState(0);
   const filterId = useId();
   const pageSize = 50;
@@ -70,9 +74,11 @@ export function StockMovementsPanel() {
   }, [refresh]);
 
   const filteredMovements = useMemo(() => {
+    if (!validDates) return [];
     const normalizedQuery = query.trim().toLowerCase();
     return movements
       .filter((movement) => {
+        if ((from && movement.movementDate < from) || (to && movement.movementDate > to)) return false;
         if (typeFilter && movement.movementType !== typeFilter) return false;
         if (!normalizedQuery) return true;
         const product = productById.get(movement.productId);
@@ -88,15 +94,25 @@ export function StockMovementsPanel() {
         ].some((value) => value?.toLowerCase().includes(normalizedQuery));
       })
       .sort((a, b) => b.movementDate.localeCompare(a.movementDate));
-  }, [movements, productById, query, typeFilter]);
+  }, [movements, productById, query, typeFilter, from, to, validDates]);
   const lastPage = Math.max(0, Math.ceil(filteredMovements.length / pageSize) - 1);
   const currentPage = Math.min(page, lastPage);
   const visibleMovements = filteredMovements.slice(
     currentPage * pageSize,
     (currentPage + 1) * pageSize,
   );
-  const invalidExportRange = Boolean(exportFrom && exportTo && exportFrom > exportTo);
-  const exportReady = Boolean(exportFrom) && !invalidExportRange;
+
+  function downloadFilteredMovements() {
+    if (!validDates || !filteredMovements.length || loadError || status === "loading") return;
+    downloadCsv(
+      `stockcast-stock-changes-${from || "all"}-to-${to || "latest"}.csv`,
+      ["Record ID", "SKU", "Product Name", "Category", "Counting Unit", "Stock Change Date", "Change Type", "Stock Change", "Stock After This Entry Was Saved", "Data Type", "Notes", "Purchase Cost per Unit", "Total Purchase Cost", "Store Name", "Currency"],
+      filteredMovements.map((movement) => {
+        const product = productById.get(movement.productId);
+        return [movement.id, product?.sku, product?.name, product?.category, product?.unit, movement.movementDate, movementLabels[movement.movementType], movement.quantityDelta, movement.balanceAfter, movement.dataOrigin === "demo" ? "Sample data" : "Store records", movement.note, movement.purchaseUnitCost, movement.purchaseAmount, settings.storeName, "PHP"];
+      }),
+    );
+  }
 
   return (
     <div className="grid gap-4">
@@ -114,7 +130,7 @@ export function StockMovementsPanel() {
               <ArrowLeftRight className="size-6" />
             </span>
             <div>
-              <CardTitle className="text-2xl sm:text-3xl">Returns & write-offs</CardTitle>
+              <CardTitle className="text-2xl sm:text-3xl">Returns & damaged or lost stock</CardTitle>
               <CardDescription className="mt-2 max-w-xl text-white/90">
                 Return usable items to stock or remove damaged, expired, or lost items.
               </CardDescription>
@@ -140,22 +156,22 @@ export function StockMovementsPanel() {
                 disabled={!activeProducts.length || saving}
                 onClick={() => setMovementType("write_off")}
               >
-                Write off stock
+                Remove damaged or lost stock
               </Button>
             )}
           </div>
           {!activeProducts.length && (
             <p className="text-sm text-white/90">
-              An active product is required to record a movement.
+              Choose an active product to record a stock change.
             </p>
           )}
           {canRecordReturns && !canWriteOffStock && (
             <p className="text-sm text-white/90">
-              Owners record write-offs and stock count adjustments.
+              Only the owner can remove damaged or lost stock or correct stock counts.
             </p>
           )}
           {mode === "browser-demo" && (
-            <p className="text-sm text-white/90">Demo records · saved on this device.</p>
+            <p className="text-sm text-white/90">Sample records · saved on this device.</p>
           )}
         </CardContent>
       </Card>
@@ -164,21 +180,22 @@ export function StockMovementsPanel() {
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="grid gap-1">
-              <CardTitle>Stock movement ledger</CardTitle>
+              <CardTitle>Stock changes</CardTitle>
               <CardDescription>
-                Balances show stock after each entry was saved. A backdated entry does not change
-                earlier saved balances.
+                See deliveries, sales, returns, and stock corrections. Each saved stock count shows
+                what was in stock when that entry was saved. Entering an older date does not rewrite earlier counts.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-end gap-3">
-              {session && (
+              {(session || mode === "browser-demo") && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setExportReminderOpen(true)}
+                  disabled={!validDates || !filteredMovements.length || Boolean(loadError) || status === "loading"}
+                  onClick={downloadFilteredMovements}
                 >
-                  Export CSV
+                  Download filtered changes (CSV)
                 </Button>
               )}
               <Button
@@ -199,8 +216,8 @@ export function StockMovementsPanel() {
               <Input
                 type="search"
                 className="pl-9"
-                placeholder="Search product, date or note"
-                aria-label="Search stock movements"
+                placeholder="Search by product, product code, date, or note"
+                aria-label="Search stock changes"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
@@ -210,14 +227,14 @@ export function StockMovementsPanel() {
             </div>
             <Select
               id={filterId}
-              aria-label="Filter stock movements by type"
+              aria-label="Filter stock changes by type"
               value={typeFilter}
               onChange={(event) => {
                 setTypeFilter(event.target.value);
                 setPage(0);
               }}
             >
-              <option value="">All movement types</option>
+              <option value="">All stock changes</option>
               {Object.entries(movementLabels).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -225,6 +242,20 @@ export function StockMovementsPanel() {
               ))}
             </Select>
           </div>
+          <RecordDateFilter from={from} to={to} today={today} onChange={(nextFrom, nextTo) => {
+            setFrom(nextFrom); setTo(nextTo); setPage(0);
+          }} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted" role="status">
+              {filteredMovements.length} matching records · {from || "Earliest record"} to {to || "Latest record"}
+              {typeFilter && ` · ${movementLabels[typeFilter as InventoryMovement["movementType"]]}`}
+              {query.trim() && ` · Search: ${query.trim()}`}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              setQuery(""); setTypeFilter(""); setFrom(""); setTo(""); setPage(0);
+            }}>Reset filters</Button>
+          </div>
+          <p className="text-xs text-muted">The download includes every matching record across all pages. Product names, categories, and units use the current product details.</p>
           {loadError && (
             <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
               {loadError} Use Refresh to try again.
@@ -232,27 +263,27 @@ export function StockMovementsPanel() {
           )}
           {status === "loading" && (
             <p role="status" className="text-sm text-muted">
-              Loading stock movements...
+              Loading stock changes...
             </p>
           )}
           {visibleMovements.length > 0 ? (
             <>
               <div className="record-scroll" tabIndex={0}>
                 <table className="w-full min-w-[48rem] text-left text-sm">
-                  <caption className="sr-only">Inventory stock movements</caption>
+                  <caption className="sr-only">Stock changes</caption>
                   <thead className="border-b border-border text-xs text-muted">
                     <tr>
                       <th scope="col" className="p-3 pl-0 font-medium">
-                        Movement date / type
+                        Date / type of change
                       </th>
                       <th scope="col" className="p-3 font-medium">
                         Product
                       </th>
                       <th scope="col" className="p-3 text-center font-medium">
-                        Change
+                        Quantity added / removed
                       </th>
                       <th scope="col" className="p-3 text-center font-medium">
-                        Saved balance
+                        Stock after saving
                       </th>
                       <th scope="col" className="p-3 pr-0 font-medium">
                         Details
@@ -276,7 +307,7 @@ export function StockMovementsPanel() {
                 <p className="text-xs text-muted">
                   {currentPage * pageSize + 1}–
                   {Math.min((currentPage + 1) * pageSize, filteredMovements.length)} of{" "}
-                  {filteredMovements.length} movement{filteredMovements.length === 1 ? "" : "s"}
+                  {filteredMovements.length} stock change{filteredMovements.length === 1 ? "" : "s"}
                 </p>
                 {lastPage > 0 && (
                   <div className="flex gap-2">
@@ -302,85 +333,13 @@ export function StockMovementsPanel() {
             </>
           ) : status !== "loading" && !loadError ? (
             <p className="text-sm text-muted">
-              {movements.length
-                ? "No movements match your search or type filter."
-                : "No stock movements have been recorded yet."}
+              {!validDates ? "Choose valid dates above to view stock changes." : movements.length
+                ? "No stock changes match these filters. Try changing or resetting the filters."
+                : "No stock changes have been recorded yet."}
             </p>
           ) : null}
         </CardContent>
       </Card>
-      <Dialog open={exportReminderOpen} onOpenChange={setExportReminderOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Export stock movements</DialogTitle>
-            <DialogDescription>Choose whether to export one day or a date range.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4">
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant={exportMode === "day" ? "default" : "outline"}
-                aria-pressed={exportMode === "day"}
-                onClick={() => setExportMode("day")}
-              >
-                Single day
-              </Button>
-              <Button
-                type="button"
-                variant={exportMode === "range" ? "default" : "outline"}
-                aria-pressed={exportMode === "range"}
-                onClick={() => setExportMode("range")}
-              >
-                Date range
-              </Button>
-            </div>
-            <label className="grid gap-1.5 text-sm">
-              {exportMode === "day" ? "Date" : "From"}
-              <input
-                type="date"
-                required
-                value={exportFrom}
-                onChange={(event) => setExportFrom(event.target.value)}
-                className="h-11 rounded-lg border border-border bg-surface px-3 text-sm text-fg"
-              />
-            </label>
-            {exportMode === "range" && (
-              <label className="grid gap-1.5 text-sm">
-                To
-                <input
-                  type="date"
-                  required
-                  value={exportTo}
-                  onChange={(event) => setExportTo(event.target.value)}
-                  className="h-11 rounded-lg border border-border bg-surface px-3 text-sm text-fg"
-                />
-              </label>
-            )}
-            {invalidExportRange && (
-              <p className="text-sm text-danger" role="alert">
-                The start date must not be after the end date.
-              </p>
-            )}
-            <Button
-              type="button"
-              disabled={!exportReady || (exportMode === "range" && !exportTo)}
-              onClick={() => {
-                if (!session) return;
-                window.location.assign(
-                  api.exportUrl(session.businessId, "inventory-movements", {
-                    from: exportFrom,
-                    to: exportMode === "day" ? exportFrom : exportTo,
-                  }),
-                );
-                setExportReminderOpen(false);
-              }}
-            >
-              Download CSV
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       <Dialog
         open={movementType !== null}
         onOpenChange={(open) => {
@@ -398,12 +357,12 @@ export function StockMovementsPanel() {
         >
           <DialogHeader>
             <DialogTitle>
-              {movementType === "write_off" ? "Write off stock" : "Record a return"}
+              {movementType === "write_off" ? "Remove damaged or lost stock" : "Record a return"}
             </DialogTitle>
             <DialogDescription>
               {movementType === "write_off"
-                ? "Removes unusable or lost stock. Include the reason for the write-off."
-                : "Adds returned items to usable on-hand stock. Sales history remains unchanged."}
+                ? "Remove items that cannot be sold. Explain why they are being removed."
+                : "Add returned items that can still be sold back to stock. This does not cancel the original sale or record a refund."}
             </DialogDescription>
           </DialogHeader>
           {movementType && (
@@ -553,7 +512,7 @@ function StockMovementForm({
     event.preventDefault();
     if (saving || submitting.current || useAppStore.getState().session !== session) return;
     if (!allowed) {
-      setError("Your role is not authorized to record this movement.");
+      setError("Your account cannot make this stock change. Ask the store owner for help.");
       return;
     }
     if (!selectedProduct || (!retrying && !active)) {
@@ -572,7 +531,7 @@ function StockMovementForm({
     }
     if (!retrying && date > businessDateISO(timezone)) {
       setError(
-        "Stock movements cannot be future-dated. Use the business's current date or an earlier date.",
+        "Choose today's date or an earlier date for the stock change.",
       );
       return;
     }
@@ -588,12 +547,12 @@ function StockMovementForm({
     }
     if (!retrying && movementType === "write_off" && quantity > selectedProduct.currentStock) {
       setError(
-        `Only ${formatQuantity(selectedProduct.currentStock)} ${selectedProduct.unit} are on hand. Reduce the write-off quantity.`,
+        `Only ${formatQuantity(selectedProduct.currentStock)} ${selectedProduct.unit} are in stock. Enter a smaller quantity to remove.`,
       );
       return;
     }
     if (movementType === "write_off" && !trimmedNote) {
-      setError("Enter the reason for this write-off.");
+      setError("Explain why you are removing these items from stock.");
       return;
     }
     if (note.length > 500) {
@@ -619,7 +578,7 @@ function StockMovementForm({
       setError(
         caught instanceof Error
           ? caught.message
-          : "The stock movement could not be saved. Try again.",
+          : "The stock change could not be confirmed. Check the records before entering it again.",
       );
     } finally {
       submitting.current = false;
@@ -658,30 +617,30 @@ function StockMovementForm({
             <p>
               {currentProduct ? (
                 <>
-                  On hand: {formatQuantity(currentProduct.currentStock)} {currentProduct.unit}
+                  In stock: {formatQuantity(currentProduct.currentStock)} {currentProduct.unit}
                 </>
               ) : (
                 "Current stock is unavailable."
               )}
             </p>
             {!active && !retrying && (
-              <p className="mt-1 text-muted">Choose an active product for a new movement.</p>
+              <p className="mt-1 text-muted">Choose an active product for a new stock change.</p>
             )}
             {retrying && (
               <p className="mt-1 text-muted">
-                Retrying checks whether this movement was saved and refreshes current stock.
+                Trying again checks whether this change was already saved and updates the stock shown here.
               </p>
             )}
             {previewBalance !== null && (
               <p className={previewBalance < 0 ? "mt-1 text-danger" : "mt-1 text-muted"}>
-                After {movementType === "write_off" ? "write-off" : "return"}:{" "}
+                Stock after {movementType === "write_off" ? "removal" : "return"}:{" "}
                 {formatQuantity(previewBalance)} {selectedProduct.unit}
               </p>
             )}
           </div>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-date`}>Movement date</Label>
+          <Label htmlFor={`${id}-date`}>Date of stock change</Label>
           <Input
             id={`${id}-date`}
             type="date"
@@ -693,7 +652,7 @@ function StockMovementForm({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-qty`}>
-            {movementType === "write_off" ? "Quantity to write off" : "Quantity returned"}
+            {movementType === "write_off" ? "Quantity to remove" : "Quantity returned"}
           </Label>
           <Input
             id={`${id}-qty`}
@@ -711,7 +670,7 @@ function StockMovementForm({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-note`}>
-            {movementType === "write_off" ? "Reason for write-off" : "Note (optional)"}
+            {movementType === "write_off" ? "Reason for removing stock" : "Note (optional)"}
           </Label>
           <textarea
             id={`${id}-note`}
@@ -742,7 +701,7 @@ function StockMovementForm({
         type="submit"
         disabled={saving || !allowed || !selectedProduct || (!retrying && !active)}
       >
-        {saving ? "Saving..." : movementType === "write_off" ? "Save write-off" : "Save return"}
+        {saving ? "Saving..." : movementType === "write_off" ? "Save stock removal" : "Save return"}
       </Button>
     </form>
   );

@@ -46,12 +46,12 @@ export function currentForecastDashboard(data: ApiDashboard, now: Date): ApiDash
               level: null,
               reason: forecastExpired
                 ? "The forecast period ended. Refresh forecasts for a current rating."
-                : "Business date changed. Waiting for current recommendations.",
+                : "A new day has started. Waiting for updated stock suggestions.",
             }
           : undefined,
         unavailableReason: forecastExpired
-          ? "Forecast expired. Review recent sales and refresh forecasts."
-          : "Business date changed. Waiting for current recommendations.",
+          ? "The forecast period has ended. Check recent sales and refresh forecasts."
+          : "A new day has started. Waiting for updated stock suggestions.",
         daily_demand: null,
         demand_during_lead_time: null,
         reorder_point: null,

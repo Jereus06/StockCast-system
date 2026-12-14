@@ -207,6 +207,120 @@ running business database.
 
 Choose backup frequency, retention, destination, and responsibility with the team/business.
 
+### Automatic server backups with a separate Windows laptop copy
+
+This optional setup is for a Docker Compose server with administrator access and
+SSH/SFTP. It is ready to configure; it does not provision hosting or start a remote
+connection. A managed hosting service without Compose/SSH needs its provider's
+backup facility instead. The browser does not need to remain open. These are
+installation-wide backups containing every store; only the installation
+administrator should have access. They are not exposed through a tenant's account.
+
+The server creates a database backup immediately when none exists or the last is
+overdue, then every 24 hours by default. It retains 14 automatic archives by
+default and retries failures after five minutes. Manual backups are preserved.
+Each dump is checked with `pg_restore --list`, hashed, and published only after
+completion. This archive-readability check is not a full restoration test.
+A filesystem lock prevents overlapping server processes. The schedule survives
+container restarts through its saved creation time. The server must be running.
+
+Prepare a private server directory owned by the administrator's SSH account. For
+example, if that account's numeric UID/GID are both 1000, an administrator can use:
+
+```sh
+sudo install -d -m 700 -o 1000 -g 1000 /srv/stockcast-backups
+```
+
+Set these values in the **server's** private `.env`, using the account's actual
+UID/GID (`id -u` and `id -g`), and retaining other profiles if already configured:
+
+```dotenv
+COMPOSE_PROFILES=backups
+BACKUP_HOST_DIR=/srv/stockcast-backups
+BACKUP_UID=1000
+BACKUP_GID=1000
+BACKUP_INTERVAL_SECONDS=86400
+BACKUP_KEEP=14
+BACKUP_RETRY_SECONDS=300
+```
+
+After the ordinary application has been initialized, start/check the service:
+
+```sh
+docker compose --profile backups up -d --build backup
+docker compose ps backup
+docker compose logs --tail 30 backup
+```
+
+The service uses PostgreSQL 16 tools, has no public port, and does not mount the
+Docker socket. `status.json` records success/failure; `latest.json` identifies the
+latest complete archive and SHA-256 hash. The health check flags failed or overdue
+backups. Docker's unhealthy flag alone does not send an email or restart a process.
+Configure server monitoring separately if unattended alerts are required. Only
+automatic files matching this service's exact name format are eligible for
+retention deletion. A server copy alone is not protection against losing the server.
+
+On the Windows laptop, install Node.js and the OpenSSH client. Configure an SSH
+alias named `stockcast-backup` in your private SSH configuration, with the actual
+host, SSH account, and key. Prefer an account/key restricted to reading the backup
+directory. Verify the server's host-key fingerprint through the hosting provider
+before adding it to `known_hosts`. The helper requires strict host-key checking
+and noninteractive key authentication; it never accepts a new key automatically.
+Do not put passwords or private keys in repository files or chat.
+
+Copy [the example configuration](../deploy/laptop-backup.example.json) into the
+ignored `backups/laptop-config.json` and set its server directory and SSH alias.
+`localDirectory` is relative to that configuration file unless absolute. Use a
+private **NTFS** directory on the laptop; atomic publication uses hard links on the
+same filesystem. File modes alone do not set Windows NTFS access permissions.
+Protect the folder with the Windows account's permissions and device encryption.
+Keep the backup destination outside Git and public/shared folders.
+
+Test and then install the Windows schedule:
+
+```powershell
+npm run backup:pull
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-laptop-backup.ps1
+```
+
+The setup script verifies a successful, current download before registering
+`StockCast-Backup-Download`; it refuses to overwrite an existing task. The explicit
+execution-policy option applies only to that reviewed script process, not the
+machine's policy. The task runs with the current user's normal permissions, every
+hour and at sign-in, with catch-up/retry settings and no saved account password.
+**The laptop must be on, signed in, and connected.** A sleeping, disconnected, or
+signed-out laptop cannot receive copies. At the next successful run it downloads
+the newest complete server archive, not every missed daily archive.
+
+The downloader checks SHA-256 before publishing a copy, never overwrites an
+existing archive, and retains earlier laptop copies without automatic deletion.
+`pull-status.json` distinguishes the last transfer/check from the backup's actual
+creation time. A backup older than `maxAgeHours` (default 48) is flagged as stale
+even if just downloaded. The scheduled task writes `laptop-backup-task.log` beside
+the private configuration. Review Task Scheduler's last result and these status
+files regularly; they are not push notifications. Monitor laptop disk space and
+choose a local retention policy with the team before deleting older copies.
+
+After an interrupted download, a `.pull.lock` directory can remain. Confirm that
+no download process/task is running before removing that empty directory and
+retrying. A failed or partial transfer never replaces an older complete backup.
+To stop downloads, disable `StockCast-Backup-Download` in Task Scheduler. To stop
+the server scheduler, run `docker compose stop backup` and remove only `backups`
+from `COMPOSE_PROFILES`; preserve all archive files.
+
+Use the separate-database restoration procedure above with a downloaded `.dump`.
+Private server configuration and trained model files still require separate,
+protected copies; the automatic feature backs up the PostgreSQL database only.
+Record the last tested restore and expected record counts before relying on the
+setup. The laptop cannot supply records created after the backup's snapshot time.
+Backups do not provide a standby server or keep the website online during an outage.
+
+Focused development checks: `node --test scripts/test-automatic-backup.mjs
+scripts/test-pull-backups.mjs`. The independent `node
+scripts/verify-automatic-backup.mjs` builds the backup image and restores synthetic
+records into a disposable PostgreSQL database; it never uses the live `.env` or
+application database. The test image remains cached for later runs.
+
 ## Configuration and hosting
 
 Installation administrators manage root `.env`. The website's Settings screen manages the

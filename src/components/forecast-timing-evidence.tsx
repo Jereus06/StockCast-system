@@ -4,22 +4,22 @@ import type { ForecastTiming } from "@/lib/types";
 
 export function ForecastTimingEvidence({ timing }: { timing?: ForecastTiming }) {
   const phases = [
-    ["Preparation", timing?.preparationMs],
-    ["Model training", timing?.trainingMs],
-    ["Validation / evaluation", timing?.validationEvaluationMs],
-    ["Result persistence", timing?.persistenceMs],
-    ["Total processing", timing?.totalProcessingMs],
-    ["Queue wait", timing?.queueWaitMs],
+    ["Preparing sales records", timing?.preparationMs],
+    ["Learning from past sales", timing?.trainingMs],
+    ["Checking forecast results", timing?.validationEvaluationMs],
+    ["Saving results", timing?.persistenceMs],
+    ["Total working time", timing?.totalProcessingMs],
+    ["Waiting to start", timing?.queueWaitMs],
   ] as const;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Saved processing times</CardTitle>
+        <CardTitle>Time taken to create this forecast</CardTitle>
         <CardDescription>
           {timing?.timingVersion === "disjoint_phases_v1"
-            ? "Saved times for preparing and checking this forecast. Model training includes every model fit. Total processing ends when results are saved; queue wait and timing publication are separate."
-            : "How these times were measured was not saved for this forecast."}{" "}
-          Unmeasured steps show as unavailable.
+            ? "Shows how long each step took. Learning time includes every training attempt. Total working time ends when the results are saved. Waiting to start and saving these timing details are counted separately."
+            : "The method used to measure these times was not saved."}{" "}
+          A missing time means it was not recorded; it does not mean the step took no time.
         </CardDescription>
       </CardHeader>
       <CardContent>

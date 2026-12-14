@@ -1,4 +1,4 @@
-import { PaginatedList } from "@/components/paginated-list";
+import { ReportList } from "@/components/report-list";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import {
   Area,
@@ -66,7 +66,7 @@ export function SalesReportChart({
   const trend = useMemo(() => buildSalesTrend(rows, view), [rows, view]);
   const shares = useMemo(() => buildSalesShares(products, view), [products, view]);
   const format = view === "revenue" ? peso : quantity;
-  const measure = view === "revenue" ? "Revenue (PHP)" : `Quantity (${products[0]?.unit ?? ""})`;
+  const measure = view === "revenue" ? "Sales amount (PHP)" : `Quantity (${products[0]?.unit ?? ""})`;
   const descriptionId = useId();
   const [chartSize, setChartSize] = useState({ width: 300, height: 288 });
   const pieLayout = salesPieLayout(shares, chartSize.width, chartSize.height);
@@ -75,7 +75,7 @@ export function SalesReportChart({
     return (
       <p className="py-16 text-center text-sm text-muted">
         {view === "revenue"
-          ? "No saved selling prices are available for these sales. Add verified prices to see revenue."
+          ? "No sales amounts are available for these filters. A sales amount needs a price saved with the sale."
           : pie
             ? "Choose one unit above to compare product shares. If a unit is already selected, no sales match these filters."
             : "No recorded sales match these dates and products. Try changing the report filters."}
@@ -195,7 +195,7 @@ export function SalesReportChart({
                 formatter={(value, name, item) => [
                   format(Number(value)),
                   view === "revenue"
-                    ? `Revenue (PHP)${item.payload.unpricedCount ? ` - incomplete: ${item.payload.unpricedCount} unpriced records` : ""}`
+                    ? `Sales amount (PHP)${item.payload.unpricedCount ? ` - incomplete: ${item.payload.unpricedCount} records have no saved price` : ""}`
                     : `Quantity (${name})`,
                 ]}
               />
@@ -247,16 +247,16 @@ export function SalesReportChart({
           )}
         </ResponsiveContainer>
       </div>
-      <PaginatedList
+      <ReportList
         items={legend.map((item, index) => ({ ...item, color: colors[index % colors.length] }))}
         pageSize={12}
         resetKey={JSON.stringify([chartType, view])}
-        itemLabel="legend entries"
+        itemLabel="chart labels"
       >
         {(pageItems) => (
           <ul
             data-page-scroll
-            aria-label={pie ? "Product share legend" : "Counting units legend"}
+            aria-label={pie ? "Product share labels" : "Counting unit labels"}
             className="flex max-h-28 flex-wrap gap-x-5 gap-y-2 overflow-y-auto text-xs text-muted"
             tabIndex={0}
           >
@@ -272,12 +272,12 @@ export function SalesReportChart({
             ))}
           </ul>
         )}
-      </PaginatedList>
+      </ReportList>
       <p id={descriptionId} className="text-xs text-muted">
         {pie
           ? `Each slice uses ${measure}. Smaller groups appear as Other products.`
           : view === "revenue"
-            ? "Revenue includes only sales with saved prices. Gaps mean no revenue value is available."
+            ? "The sales amount includes only sales with saved prices. Gaps mean no amount is available."
             : "Each unit is shown separately. Gaps mean there are no saved records for those dates."}
       </p>
     </div>

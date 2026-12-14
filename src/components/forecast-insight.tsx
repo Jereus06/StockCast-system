@@ -88,10 +88,10 @@ export function ForecastInsight({
 
   return (
     <section
-      aria-label="Short forecast insight"
+      aria-label="What this forecast means"
       className="mb-4 rounded-xl border border-border bg-surface-2 p-4 text-sm"
     >
-      <h3 className="mb-3 font-semibold">Short insight</h3>
+      <h3 className="mb-3 font-semibold">What this forecast means</h3>
       {isDemonstration && (
         <p className="mb-3 text-xs text-muted">Sample data for demonstration.</p>
       )}

@@ -293,7 +293,7 @@ test("owner staff list distinguishes loading, failure with retry, and ready empt
   const h = await mount({
     overrides: { members: () => (++count === 1 ? first.promise : retry.promise) },
   });
-  assert.match(h.text(), /Loading staff access/);
+  assert.match(h.text(), /Loading staff accounts/);
   assert.doesNotMatch(h.text(), /No staff accounts are listed/);
   assert.equal(
     h.nodes().some((node) => node.props.role === "status"),
@@ -316,12 +316,12 @@ test("owner staff list distinguishes loading, failure with retry, and ready empt
   h.button("Retry loading staff").props.onClick();
   h.render();
   assert.equal(h.calls.members.length, 2);
-  assert.match(h.text(), /Loading staff access/);
+  assert.match(h.text(), /Loading staff accounts/);
   retry.resolve([members[0]]);
   await settle();
   h.render();
   assert.match(h.text(), /No staff accounts are listed\./);
-  assert.doesNotMatch(h.text(), /Staff lookup unavailable|Loading staff access/);
+  assert.doesNotMatch(h.text(), /Staff lookup unavailable|Loading staff accounts/);
   h.button("Refresh staff list");
 });
 
@@ -329,8 +329,8 @@ test("owners see staff controls while staff retain password maintenance without 
   const owner = await mount();
   await settle();
   owner.render();
-  owner.button("Disable");
-  owner.button("Restore");
+  owner.button("Block sign-in");
+  owner.button("Allow sign-in");
   owner.field("Staff name");
   owner.field("Staff email");
   assert.match(owner.text(), /Practice staff|Inactive staff/);
@@ -343,7 +343,7 @@ test("owners see staff controls while staff retain password maintenance without 
   assert.equal(staff.calls.members.length, 0);
   assert.doesNotMatch(
     staff.text(),
-    /Staff name|Staff email|Refresh staff list|Disable|Restore|Practice staff/,
+    /Staff name|Staff email|Refresh staff list|Block sign-in|Allow sign-in|Practice staff/,
   );
 });
 
@@ -444,15 +444,15 @@ test("pending member changes guard duplicate writes and reload after committed d
   });
   await settle();
   h.render();
-  const disable = h.button("Disable").props.onClick;
-  const restore = h.button("Restore").props.onClick;
+  const disable = h.button("Block sign-in").props.onClick;
+  const restore = h.button("Allow sign-in").props.onClick;
   disable();
   disable();
   restore();
   h.render();
   assert.deepEqual(h.calls.setMemberActive, [["synthetic-staff", false]]);
   assert.equal(h.button("Disabling…").props.disabled, true);
-  assert.equal(h.button("Restore").props.disabled, true);
+  assert.equal(h.button("Allow sign-in").props.disabled, true);
   assert.equal(h.calls.members.length, 1, "do not reload before the write commits");
   h.fill("Current password", "current-password");
   h.fill("New password", "replacement-password");
@@ -476,7 +476,7 @@ test("pending member changes guard duplicate writes and reload after committed d
   assert.doesNotMatch(h.text(), /Disabling/);
   const restores = h
     .nodes()
-    .filter((node) => node.type === "Button" && elementText(node) === "Restore");
+    .filter((node) => node.type === "Button" && elementText(node) === "Allow sign-in");
   assert.equal(restores.length, 2);
   const restoreDisabled = restores[0].props.onClick;
   restoreDisabled();
@@ -501,7 +501,7 @@ test("password and invitation writes lock management controls and reject duplica
   h.fill("New password", "replacement-password");
   h.fill("Staff name", "New staff");
   h.fill("Staff email", "new@example.test");
-  const disable = h.button("Disable").props.onClick;
+  const disable = h.button("Block sign-in").props.onClick;
   h.submit("Send staff invitation");
   h.submit("Send staff invitation");
   h.submit("Change password");
@@ -510,13 +510,13 @@ test("password and invitation writes lock management controls and reject duplica
   assert.equal(h.calls.inviteStaff.length, 1);
   assert.equal(h.calls.changePassword.length, 0);
   assert.equal(h.calls.setMemberActive.length, 0);
-  assert.equal(h.button("Disable").props.disabled, true);
+  assert.equal(h.button("Block sign-in").props.disabled, true);
   assert.equal(h.button("Change password").props.disabled, true);
   invitation.reject(new Error("Invitation mail unavailable"));
   await settle();
   h.render();
   assert.match(h.text(), /Invitation mail unavailable/);
-  assert.equal(h.button("Disable").props.disabled, false);
+  assert.equal(h.button("Block sign-in").props.disabled, false);
   h.submit("Change password");
   h.submit("Change password");
   h.submit("Send staff invitation");
@@ -526,7 +526,7 @@ test("password and invitation writes lock management controls and reject duplica
   assert.equal(h.calls.inviteStaff.length, 1);
   assert.equal(h.calls.setMemberActive.length, 0);
   assert.equal(h.button("Changing password…").props.disabled, true);
-  assert.equal(h.button("Disable").props.disabled, true);
+  assert.equal(h.button("Block sign-in").props.disabled, true);
   for (const label of ["Show current password", "Show new password"]) {
     const toggle = h.nodes().find((node) => node.props["aria-label"] === label);
     assert.equal(toggle.props.disabled, true);
@@ -552,13 +552,13 @@ test("a failed member write preserves the row and a failed reload stays explicit
   });
   await settle();
   h.render();
-  h.button("Disable").props.onClick();
+  h.button("Block sign-in").props.onClick();
   await settle();
   h.render();
   assert.match(h.text(), /Permission changed/);
-  h.button("Disable");
+  h.button("Block sign-in");
   assert.equal(h.calls.members.length, 1, "failed write does not reload");
-  h.button("Disable").props.onClick();
+  h.button("Block sign-in").props.onClick();
   await settle();
   h.render();
   assert.match(h.text(), /Reload unavailable/);

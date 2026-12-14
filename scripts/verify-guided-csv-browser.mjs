@@ -217,7 +217,7 @@ try {
   const importDetails = async () => {
     const details = importer()
       .locator("details")
-      .filter({ has: page.getByText("Import details", { exact: true }) });
+      .filter({ has: page.getByText("Problems to fix", { exact: true }) });
     if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
   };
   const writeResponse = (suffix) =>
@@ -236,7 +236,7 @@ try {
   await upload(inventoryText, "synthetic-inventory-locale.csv");
   await waitState("error");
   await adjust();
-  await importer().getByLabel("SKU *", { exact: true }).selectOption("0");
+  await importer().getByLabel("Product code (SKU) *", { exact: true }).selectOption("0");
   await importer().getByLabel("Number format", { exact: true }).selectOption("decimal-comma");
   await waitState("ready");
   assert.equal(
@@ -280,13 +280,13 @@ try {
   await adjust();
   for (const [field, value] of [
     ["Category", "Synthetic"],
-    ["Unit", "piece"],
-    ["Lead Time", "3"],
-    ["Safety Stock", "0"],
-    ["Unit Cost", "1.2500"],
+    ["Counting unit", "piece"],
+    ["Delivery wait (days)", "3"],
+    ["Extra stock to keep", "0"],
+    ["Purchase cost per unit", "1.2500"],
   ]) {
     await importer().getByLabel(`${field} *`, { exact: true }).selectOption("fixed");
-    await importer().getByLabel(`Verified value for ${field}`, { exact: true }).fill(value);
+    await importer().getByLabel(`Checked value for ${field}`, { exact: true }).fill(value);
   }
   await waitState("ready");
   assert.equal(writes.length, 1);
@@ -298,7 +298,7 @@ try {
     "missing inventory metadata accepts only explicit verified shared values and stays unsaved during review",
   );
 
-  await page.getByRole("tab", { name: "Sales ledger", exact: true }).click();
+  await page.getByRole("tab", { name: "Sales history", exact: true }).click();
   const mappedSales =
     "Booked On;Old Item;Units Sold;Line Key;UOM;Customer\n05/10/2026;Legacy Rice;1,250;legacy:1;bag;Ignored\n06/10/2026;Legacy Rice;2,5;legacy:2;bag;Ignored";
   const mappedFilename = "synthetic sales café.csv";
@@ -306,8 +306,8 @@ try {
   await waitState("error");
   await adjust();
   await importer().getByLabel("Date *", { exact: true }).selectOption("0");
-  await importer().getByLabel("Product / SKU *", { exact: true }).selectOption("1");
-  await importer().getByLabel("Source Record Key", { exact: true }).selectOption("3");
+  await importer().getByLabel("Product name or code (SKU) *", { exact: true }).selectOption("1");
+  await importer().getByLabel("Sale line ID (Source Record Key)", { exact: true }).selectOption("3");
   await importer().getByLabel("Date format", { exact: true }).selectOption("dmy");
   await importer().getByLabel("Number format", { exact: true }).selectOption("decimal-comma");
   await waitState("error");
@@ -321,18 +321,18 @@ try {
   // Any option change invalidates preparation and prevents the previous payload from being submitted.
   await importer().getByLabel("Number format", { exact: true }).selectOption("decimal-point");
   assert.equal(
-    await importer().getByRole("button", { name: "Upload CSV", exact: true }).isDisabled(),
+    await importer().getByRole("button", { name: "Add sales records", exact: true }).isDisabled(),
     true,
   );
   await waitState("error");
   await importer().getByLabel("Number format", { exact: true }).selectOption("decimal-comma");
   await waitState("ready");
   assert.equal(
-    await importer().getByRole("button", { name: "Upload CSV", exact: true }).isDisabled(),
+    await importer().getByRole("button", { name: "Add sales records", exact: true }).isDisabled(),
     false,
   );
   const salesResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   const result = await (await salesResponse).json();
   assert.equal(result.data.acceptedRows, 2);
   assert.equal(writes[1].originalFilename, mappedFilename);
@@ -412,13 +412,13 @@ try {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
   await upload(large, "synthetic-cancelled.csv");
-  await importer().getByRole("button", { name: "Cancel preparation", exact: true }).click();
+  await importer().getByRole("button", { name: "Cancel file check", exact: true }).click();
   await waitState("cancelled");
   assert.equal(
-    await importer().getByRole("button", { name: "Upload CSV", exact: true }).isDisabled(),
+    await importer().getByRole("button", { name: "Add sales records", exact: true }).isDisabled(),
     true,
   );
-  await importer().getByRole("button", { name: "Prepare again", exact: true }).click();
+  await importer().getByRole("button", { name: "Check file again", exact: true }).click();
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await waitState("ready");
   check("cancellation blocks submission, retains the source, and supports preparing again");
@@ -434,7 +434,7 @@ try {
     50,
   );
   const largeResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   const largeResult = await (await largeResponse).json();
   assert.equal(largeResult.data.acceptedRows, 100_000);
   assert.equal(writes[2].originalFilename, "synthetic-100000.csv");
@@ -460,7 +460,7 @@ try {
   await upload(overlap, "synthetic-overlap.csv");
   await waitState("ready");
   const overlapResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   const overlapResult = await (await overlapResponse).json();
   assert.equal(overlapResult.data.acceptedRows, 1);
   assert.equal(overlapResult.data.rejectedRows, 1);
@@ -471,7 +471,7 @@ try {
   // warning is emitted only after that refresh, so use the import-operation
   // budget rather than the default timeout for a small UI interaction.
   await page
-    .getByText(/already imported rows skipped/)
+    .getByText(/records were already saved and were skipped/)
     .first()
     .waitFor({ timeout: importTimeout });
   await waitState("ready");
@@ -492,15 +492,15 @@ try {
   );
   await waitState("ready");
   const savedResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   assert.equal((await (await savedResponse).json()).data.acceptedRows, 1);
   await waitState("idle");
-  await page.getByText(/Sales import was saved, but the ledger could not be refreshed/).waitFor();
+  await page.getByText(/Sales import was saved, but the sales history could not be reloaded/).waitFor();
   await page.screenshot({ path: `${output}/saved-refresh-warning.png`, fullPage: true });
   const writeCount = writes.length;
   await page.getByRole("button", { name: "Reload saved records", exact: true }).click();
   await page
-    .getByText(/Sales import was saved, but the ledger could not be refreshed/)
+    .getByText(/Sales import was saved, but the sales history could not be reloaded/)
     .waitFor({ state: "hidden", timeout: 30_000 });
   assert.equal(writes.length, writeCount);
   assert.equal((await apiData("/sales?limit=1&offset=100003")).length, 1);
@@ -564,7 +564,7 @@ try {
   );
 
   await adjust();
-  await importer().getByLabel("Product / SKU *", { exact: true }).selectOption("4");
+  await importer().getByLabel("Product name or code (SKU) *", { exact: true }).selectOption("4");
   await waitState("ready");
   assert.equal(await selectedMatches().count(), 0);
   assert.equal(
@@ -574,7 +574,7 @@ try {
     0,
   );
   assert.equal(
-    await importer().getByRole("button", { name: "Upload CSV", exact: true }).isDisabled(),
+    await importer().getByRole("button", { name: "Add sales records", exact: true }).isDisabled(),
     false,
   );
   assert.match(
@@ -634,7 +634,7 @@ try {
     0,
   );
   const autoSaleResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   assert.equal((await autoSaleResponse).status(), 201);
   await waitState("idle");
   assert.equal(Number(writes.at(-1).rows[0].quantity), 2);
@@ -654,7 +654,7 @@ try {
   assert.equal(await importer().getByLabel("Confirm number meaning").count(), 0);
   assert.equal(
     await importer()
-      .getByText(/^Dates: Day \/ month \/ year.*Numbers: Decimal point, comma grouping/)
+      .getByText(/^Dates: Day \/ month \/ year.*Numbers: Comma for thousands, dot for decimals/)
       .isVisible(),
     true,
   );
@@ -667,12 +667,12 @@ try {
     /1234/,
   );
   assert.equal(
-    await importer().getByRole("button", { name: "Upload CSV", exact: true }).isDisabled(),
+    await importer().getByRole("button", { name: "Add sales records", exact: true }).isDisabled(),
     false,
   );
   assert.equal(writes.length, beforeDefaults);
   const defaultsResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   assert.equal((await defaultsResponse).status(), 201);
   await waitState("idle");
   assert.equal(writes.at(-1).rows[0].saleDate, "2026-10-05");
@@ -689,7 +689,7 @@ try {
   await importer().getByLabel("Number format", { exact: true }).selectOption("decimal-comma");
   await waitState("ready");
   const overrideResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   assert.equal((await overrideResponse).status(), 201);
   await waitState("idle");
   assert.equal(writes.at(-1).rows[0].saleDate, "2026-05-10");
@@ -770,7 +770,7 @@ try {
   );
   assert.equal(deactivateStatus, 200);
   await page.reload();
-  await page.getByRole("tab", { name: "Sales ledger", exact: true }).click();
+  await page.getByRole("tab", { name: "Sales history", exact: true }).click();
   const beforeHistoricalCatalog = await apiData("/products");
   assert.equal(beforeHistoricalCatalog.find((item) => item.id === sampleWater.id).isActive, false);
   const historicalSample =
@@ -783,7 +783,7 @@ try {
   await upload(historicalSample, "synthetic-stockcast-sales.csv");
   await waitState("ready");
   assert.equal(
-    await importer().getByRole("button", { name: "Upload CSV", exact: true }).isEnabled(),
+    await importer().getByRole("button", { name: "Add sales records", exact: true }).isEnabled(),
     true,
   );
   assert.match(
@@ -796,7 +796,7 @@ try {
   assert.equal(await importer().getByRole("alert").count(), 0);
   await page.screenshot({ path: `${output}/inactive-historical-sales-ready.png`, fullPage: true });
   const historicalResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   const historicalResult = (await (await historicalResponse).json()).data;
   assert.equal(historicalResult.acceptedRows, 21);
   assert.equal(historicalResult.rejectedRows, 0);
@@ -847,9 +847,9 @@ try {
   await adjust();
   for (const [label, value] of [
     ["Date *", "201"],
-    ["Product / SKU *", "202"],
-    ["Quantity *", "203"],
-    ["Source Record Key", "204"],
+    ["Product name or code (SKU) *", "202"],
+    ["Quantity sold *", "203"],
+    ["Sale line ID (Source Record Key)", "204"],
   ]) {
     const select = importer().getByLabel(label, { exact: true });
     assert.equal(await select.inputValue(), value);
@@ -858,7 +858,7 @@ try {
     await waitState("ready");
   }
   assert.match(await importer().innerText(), /205-column file/);
-  const lateProduct = importer().getByLabel("Product / SKU *", { exact: true });
+  const lateProduct = importer().getByLabel("Product name or code (SKU) *", { exact: true });
   await lateProduct.selectOption("");
   await waitState("error");
   assert.equal(await lateProduct.locator('option[value="202"]').count(), 1);
@@ -875,7 +875,7 @@ try {
   );
   await waitState("error");
   assert.equal(
-    await importer().getByRole("button", { name: "Upload CSV", exact: true }).isDisabled(),
+    await importer().getByRole("button", { name: "Add sales records", exact: true }).isDisabled(),
     true,
   );
   assert.equal(writes.length, beforeReportReview);
@@ -889,7 +889,7 @@ try {
   );
   await waitState("ready");
   const pastedResponse = writeResponse("/data-imports");
-  await importer().getByRole("button", { name: "Upload CSV", exact: true }).click();
+  await importer().getByRole("button", { name: "Add sales records", exact: true }).click();
   const pastedResult = (await (await pastedResponse).json()).data;
   assert.equal(pastedResult.acceptedRows, 1);
   await waitState("idle");

@@ -25,7 +25,7 @@ export function ForecastEvidenceBadge({
   if (demonstration)
     return (
       <Badge variant="outline" title="Sample data for demonstration.">
-        Demonstration
+        Sample data
       </Badge>
     );
   const stateWarning =
@@ -36,6 +36,11 @@ export function ForecastEvidenceBadge({
       medium: "Medium confidence",
       low: "Low confidence",
     }[confidence.level];
+    const explanation = {
+      high: "Past estimates were close to recorded sales. Future sales may differ.",
+      medium: "Past estimates sometimes differed from recorded sales. Check recent sales before ordering.",
+      low: "This estimate is less certain. Check recent sales before ordering.",
+    }[confidence.level];
     return (
       <Badge
         variant={
@@ -45,7 +50,7 @@ export function ForecastEvidenceBadge({
               ? "warning"
               : "outline"
         }
-        title={confidence.reason + " Future sales may differ."}
+        title={explanation}
       >
         {label}
       </Badge>

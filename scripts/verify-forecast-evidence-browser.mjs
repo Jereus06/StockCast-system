@@ -29,7 +29,7 @@ const restockCard = (name) =>
 async function openRestockGroups() {
   for (const name of [
     "Order now",
-    "Watch list",
+    "Stock watch list",
     "Enough stock",
     "No sales expected",
     "Sales estimate unavailable",
@@ -228,7 +228,7 @@ try {
     .waitFor();
   await selectedCard
     .getByLabel("Forecast range", { exact: true })
-    .getByText("Past test coverage", { exact: true })
+    .getByText("Tested days with sales inside the range", { exact: true })
     .waitFor();
   await page.screenshot({
     path: `${output}/tested-forecasts.png`,

@@ -3,6 +3,7 @@ import { Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ImportRefreshNotice } from "@/components/import-refresh-notice";
 import { RecordSaleDialog } from "@/components/record-sale-dialog";
+import { RecordDateFilter } from "@/components/record-date-filter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -12,7 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { api } from "@/lib/api";
+import { businessDateISO } from "@/lib/dates";
+import { validRecordDateRange } from "@/lib/record-filters";
+import { downloadCsv } from "@/lib/report-download";
 import { peso, num, quantity } from "@/lib/format";
 import { usePermissions } from "@/lib/permissions";
 import { isImportedSale } from "@/lib/sales-import";
@@ -27,16 +30,19 @@ export function SalesLedgerCard() {
   const sales = useAppStore((state) => state.sales);
   const products = useAppStore((state) => state.products);
   const session = useAppStore((state) => state.session);
+  const dataOrigin = useAppStore((state) => state.dataOrigin);
+  const settings = useAppStore((state) => state.settings);
+  const salesWarning = useAppStore((state) => state.importRefreshWarning);
+  const today = businessDateISO(settings.timezone);
   const deleteSale = useAppStore((state) => state.deleteSale);
   const deleteImportedSales = useAppStore((state) => state.deleteImportedSales);
   const [page, setPage] = useState(0);
   const [selection, setSelection] = useState<DeleteSelection | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [exportFrom, setExportFrom] = useState("");
-  const [exportTo, setExportTo] = useState("");
-  const [exportReminderOpen, setExportReminderOpen] = useState(false);
-  const [exportMode, setExportMode] = useState<"day" | "range">("day");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const validDates = validRecordDateRange(from, to, today);
   const [search, setSearch] = useState("");
   const pending = useRef(false);
   const nameById = useMemo(
@@ -54,15 +60,17 @@ export function SalesLedgerCard() {
     [sales],
   );
   const filteredSales = useMemo(() => {
+    if (!validDates) return [];
     const query = search.trim().toLocaleLowerCase();
-    if (!query) return sortedSales;
     return sortedSales.filter((sale) => {
+      if ((from && sale.date < from) || (to && sale.date > to)) return false;
+      if (!query) return true;
       const product = products.find((item) => item.id === sale.productId);
       return `${product?.name ?? sale.productId} ${product?.sku ?? ""} ${product?.brand ?? ""} ${product?.model ?? ""} ${product?.variant ?? ""} ${product?.category ?? ""}`
         .toLocaleLowerCase()
         .includes(query);
     });
-  }, [products, search, sortedSales]);
+  }, [products, search, sortedSales, from, to, validDates]);
   const importedCount = useMemo(() => sales.filter(isImportedSale).length, [sales]);
   const lastPage = Math.max(0, Math.ceil(filteredSales.length / PAGE_SIZE) - 1);
   const currentPage = Math.min(page, lastPage);
@@ -70,8 +78,23 @@ export function SalesLedgerCard() {
   const hasActiveProducts = products.some((product) => product.isActive !== false);
   const recordedSelection = selection?.kind === "single" && selection.sale.source === "manual";
   const canDeleteSelection = selection?.kind === "single" ? canDeleteSales : canDeleteImportedSales;
-  const invalidExportRange = Boolean(exportFrom && exportTo && exportFrom > exportTo);
-  const exportReady = Boolean(exportFrom) && !invalidExportRange;
+
+  function downloadFilteredSales() {
+    if (!validDates || !filteredSales.length || salesWarning) return;
+    downloadCsv(
+      `stockcast-sales-${from || "all"}-to-${to || "latest"}.csv`,
+      ["Record ID", "SKU", "Product Name", "Category", "Counting Unit", "Sale Date", "Quantity Sold", "Selling Price", "Sales Amount", "Record Source", "Source Record Key", "Store Name", "Store Data Type", "Currency"],
+      filteredSales.map((sale) => {
+        const product = products.find((item) => item.id === sale.productId);
+        const source = sale.source === "manual" ? "Recorded in StockCast"
+          : sale.source === "csv_import" ? "Imported from CSV"
+          : sale.source === "pos_import" ? "Imported from a sales system"
+          : sale.source === "migration" ? "Transferred records"
+          : sale.source === "demo" ? "Sample data" : "Not recorded";
+        return [sale.id, product?.sku, product?.name, product?.category, product?.unit, sale.date, sale.qty, sale.sellingPrice, sale.salesAmount, source, sale.sourceRecordKey, settings.storeName, dataOrigin === "demo" ? "Sample data" : "Store records", "PHP"];
+      }),
+    );
+  }
 
   function selectDeletion(next: DeleteSelection) {
     setError(null);
@@ -108,10 +131,10 @@ export function SalesLedgerCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Recent sales</CardTitle>
+        <CardTitle>Sales history</CardTitle>
         <ImportRefreshNotice />
         <CardDescription>
-          {num(sales.length)} sales records{!session && " · Demo records"}
+          {num(sales.length)} saved sales records{dataOrigin === "demo" && " · Sample data"}
         </CardDescription>
         <div className="flex flex-wrap gap-2">
           {canRecordSales && (
@@ -137,14 +160,15 @@ export function SalesLedgerCard() {
             leaves stock unchanged.
           </p>
         )}
-        {session && (
+        {(session || dataOrigin === "demo") && (
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setExportReminderOpen(true)}
+            disabled={!validDates || !filteredSales.length || Boolean(salesWarning)}
+            onClick={downloadFilteredSales}
           >
-            Export sales CSV
+            Download filtered sales (CSV)
           </Button>
         )}
         <div className="relative">
@@ -159,14 +183,29 @@ export function SalesLedgerCard() {
               setSearch(event.target.value);
               setPage(0);
             }}
-            placeholder="Search sales by product or SKU"
+            placeholder="Search by product, product code (SKU), or category"
             className="flex h-11 w-full rounded-xl border border-border bg-surface py-2 pr-3 pl-9 text-sm text-fg shadow-sm outline-none transition-colors placeholder:text-muted focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/20"
           />
         </div>
+        <RecordDateFilter from={from} to={to} today={today} onChange={(nextFrom, nextTo) => {
+          setFrom(nextFrom);
+          setTo(nextTo);
+          setPage(0);
+        }} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted" role="status">
+            {num(filteredSales.length)} matching records · {from || "Earliest record"} to {to || "Latest record"}
+            {search.trim() && ` · Search: ${search.trim()}`}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={() => {
+            setSearch(""); setFrom(""); setTo(""); setPage(0);
+          }}>Reset filters</Button>
+        </div>
+        <p className="text-xs text-muted">The download includes every matching record across all pages. Blank prices mean the price was not saved. Product names, categories, and units use the current product details.</p>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="record-scroll" tabIndex={0} role="region" aria-label="Sales records">
-          <table aria-label="Recent sales" className="w-full min-w-[52rem] text-left text-sm">
+          <table aria-label="Sales history" className="w-full min-w-[52rem] text-left text-sm">
             <thead className="text-xs tracking-wide text-muted uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
@@ -176,10 +215,10 @@ export function SalesLedgerCard() {
                   Product
                 </th>
                 <th scope="col" className="px-4 py-3 text-center font-medium">
-                  Qty
+                  Quantity sold
                 </th>
                 <th scope="col" className="px-4 py-3 font-medium">
-                  Source
+                  How it was added
                 </th>
                 <th scope="col" className="px-4 py-3 text-center">
                   Selling price
@@ -201,15 +240,15 @@ export function SalesLedgerCard() {
                   <td className="px-4 py-3 [overflow-wrap:anywhere]">
                     {nameById[sale.productId] ?? sale.productId}
                   </td>
-                  <td className="px-4 py-3 text-center tabular">{quantity(sale.qty)}</td>
+                  <td className="px-4 py-3 text-center tabular">{quantity(sale.qty)} {products.find((product) => product.id === sale.productId)?.unit}</td>
                   <td className="px-4 py-3 text-muted">
                     {isImportedSale(sale)
                       ? "Imported"
                       : sale.source === "manual"
                         ? "Recorded"
                         : sale.source === "demo"
-                          ? "Demo"
-                          : "Unknown"}
+                          ? "Sample data"
+                          : "Not recorded"}
                   </td>
                   <td className="px-4 py-3 text-center tabular">{peso(sale.sellingPrice)}</td>
                   <td className="px-4 py-3 text-center tabular">{peso(sale.salesAmount)}</td>
@@ -235,7 +274,7 @@ export function SalesLedgerCard() {
               {!filteredSales.length && (
                 <tr>
                   <td colSpan={canDeleteSales ? 7 : 6} className="px-4 py-6 text-muted">
-                    {sales.length ? "No sales match your search." : "No sales recorded yet."}
+                    {!validDates ? "Choose valid dates above to view sales." : sales.length ? "No sales match these dates and search. Try changing or resetting the filters." : "No sales recorded yet."}
                   </td>
                 </tr>
               )}
@@ -298,7 +337,7 @@ export function SalesLedgerCard() {
                   ? `Permanently remove ${quantity(selection.sale.qty)} sold for ${nameById[selection.sale.productId] ?? selection.sale.productId} on ${selection.sale.date}.`
                   : `Permanently remove all ${num(importedCount)} imported sales rows from this store, including rows on other pages.`}{" "}
                 {recordedSelection
-                  ? `This restores ${quantity(selection.sale.qty)} to current stock and saves an adjustment in Stock movements.`
+                  ? `This adds ${quantity(selection.sale.qty)} back to stock and saves a correction in Stock changes.`
                   : "Current stock stays the same."}{" "}
                 Refresh forecasts after deleting sales history.
               </DialogDescription>
@@ -327,77 +366,6 @@ export function SalesLedgerCard() {
           </DialogContent>
         </Dialog>
       </CardContent>
-      <Dialog open={exportReminderOpen} onOpenChange={setExportReminderOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Export sales</DialogTitle>
-            <DialogDescription>Choose whether to export one day or a date range.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4">
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant={exportMode === "day" ? "default" : "outline"}
-                aria-pressed={exportMode === "day"}
-                onClick={() => setExportMode("day")}
-              >
-                Single day
-              </Button>
-              <Button
-                type="button"
-                variant={exportMode === "range" ? "default" : "outline"}
-                aria-pressed={exportMode === "range"}
-                onClick={() => setExportMode("range")}
-              >
-                Date range
-              </Button>
-            </div>
-            <label className="grid gap-1.5 text-sm">
-              {exportMode === "day" ? "Date" : "From"}
-              <input
-                type="date"
-                required
-                value={exportFrom}
-                onChange={(event) => setExportFrom(event.target.value)}
-                className="h-11 rounded-lg border border-border bg-surface px-3 text-sm text-fg"
-              />
-            </label>
-            {exportMode === "range" && (
-              <label className="grid gap-1.5 text-sm">
-                To
-                <input
-                  type="date"
-                  required
-                  value={exportTo}
-                  onChange={(event) => setExportTo(event.target.value)}
-                  className="h-11 rounded-lg border border-border bg-surface px-3 text-sm text-fg"
-                />
-              </label>
-            )}
-            {invalidExportRange && (
-              <p className="text-sm text-danger" role="alert">
-                The start date must not be after the end date.
-              </p>
-            )}
-            <Button
-              type="button"
-              disabled={!exportReady || (exportMode === "range" && !exportTo)}
-              onClick={() => {
-                if (!session) return;
-                window.location.assign(
-                  api.exportUrl(session.businessId, "sales", {
-                    from: exportFrom,
-                    to: exportMode === "day" ? exportFrom : exportTo,
-                  }),
-                );
-                setExportReminderOpen(false);
-              }}
-            >
-              Download CSV
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 }

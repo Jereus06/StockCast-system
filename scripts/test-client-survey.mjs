@@ -348,7 +348,9 @@ test("actual API methods read authoritative envelopes and send stable submission
   assert.equal(requests[3].options.headers["x-csrf-token"], "synthetic-csrf");
   assert.equal(requests[3].options.headers["idempotency-key"], validId);
   assert.equal(JSON.parse(requests[3].options.body).submissionId, validId);
-  assert.ok(api.surveyExportUrl(session.businessId).endsWith("/survey/export.csv"));
+  const surveyExport = new URL(api.surveyExportUrl(session.businessId), "http://localhost");
+  assert.ok(surveyExport.pathname.endsWith("/survey/export.csv"));
+  assert.equal(surveyExport.searchParams.get("readable"), "true");
 });
 
 test("Save draft is local; failed durable submission retains frozen answers and retries same UUID", async () => {

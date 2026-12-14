@@ -542,17 +542,17 @@ export function ApiGate({ children }: { children: ReactNode }) {
               {!creating && !storeChoices.length && (
                 <details className="rounded-xl border border-border p-3 text-sm">
                   <summary className="cursor-pointer font-medium">
-                    Choose a specific business
+                    Choose a store by its ID
                   </summary>
                   <div className="mt-3 grid gap-1.5">
                     <Label htmlFor="business-id">
-                      Business ID <span className="font-normal text-muted">(optional)</span>
+                      Store ID (Business ID) <span className="font-normal text-muted">(optional)</span>
                     </Label>
                     <Input
                       id="business-id"
                       name="business-id"
                       autoComplete="off"
-                      placeholder="Enter your Business ID"
+                      placeholder="Enter your store ID"
                       pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
                       value={businessId}
                       onChange={(event) => setBusinessId(event.target.value)}
@@ -562,7 +562,7 @@ export function ApiGate({ children }: { children: ReactNode }) {
                       {recovering
                         ? "Leave this blank to receive reset links for all your stores. "
                         : "Normally, sign in with your email and password, then choose a store if asked. "}
-                      Your Business ID is in Store reference under Your account in Inventory.
+                      Find your store ID under Your account in Inventory → Account & settings.
                     </p>
                   </div>
                 </details>

@@ -33,10 +33,11 @@ unchanged. The summary reports ignored parsed logical records; physical blank li
 omitted by the parser are not counted. Actual transaction rows with missing or
 invalid required values are retained for validation; no valid subset is silently selected.
 
-The normal flow is Choose CSV file → Prepare/check preview → Upload CSV. One accessible
-**Choose CSV file** button opens a persistent native file input. Selection starts preparation;
-the persistent **Upload CSV** button sits beside the filename in a dedicated action row before
-status text and the preview. Both inventory and sales use this label. The button stays visible
+The normal flow is **Choose CSV file** → check the preview → save the records. Sales use
+**Add sales records** in the **Add sales from a file** card; inventory uses **Upload CSV**.
+One accessible **Choose CSV file** button opens a persistent native file input. Selection starts
+the file check; the save button sits beside the filename in a dedicated action row before
+status text and the preview. The button stays visible
 before selection, during preparation, and for invalid files; it is disabled until the complete
 file is ready. Ready text identifies the action that saves records; an active request shows
 **Uploading…**. Selecting a file never submits it automatically. Detailed column mappings, header
@@ -44,10 +45,10 @@ and separator controls, constants, explicit formats, and manual product matching
 the optional **Adjust import** panel. There are no mandatory setup questions or review checkbox. The
 original source preview is under **View original file**. File selection shows extracted records
 and a neutral preparation summary. Unused content produces no warnings; the first required-data
-blocker is shown neutrally near the Upload CSV action. **Import details** holds collapsed full
+blocker is shown neutrally near the save button. **Problems to fix** holds collapsed full
 diagnostics and the complete error-report download. Decoding or CSV syntax problems are under **File details**. Actual
-required-data failures still disable Upload CSV. An import request that
-fails after clicking Upload CSV remains an alert. No external AI service, new dependency,
+required-data failures still disable the save button. An import request that
+fails after choosing **Add sales records** or **Upload CSV** remains an alert. No external AI service, new dependency,
 layout-profile manager, or SQL migration is introduced.
 
 Known aliases identify columns automatically. An otherwise unnamed sales identifier column
@@ -121,12 +122,16 @@ field. An incomplete new SKU raises a clear 422 and rolls back the whole invento
 including any earlier count adjustments and their audit rows. Full existing payloads remain
 compatible, and the existing owner/tenant rules and reactivation behavior are preserved.
 
-Category, Unit, Lead Time, Safety Stock, and Unit Cost can also use an explicitly entered verified
-shared value instead of a column when it applies to every row. No costs, units, dates, quantities,
+The fields labeled **Category**, **Counting unit**, **Delivery wait (days)**, **Extra stock to keep**,
+and **Purchase cost per unit** also offer **Use one checked value for every row** instead of a
+column when that value applies to every row. These labels do not change recognized CSV aliases
+such as Unit, Lead Time, Safety Stock, and Unit Cost. No costs, units, dates, quantities,
 or new-product details are invented. The browser demonstration follows the same missing-detail
 policy before applying any count changes.
 
-Valid preparation enables the explicit Upload CSV button without an additional review checkbox.
+Valid preparation enables **Add sales records** for sales or **Upload CSV** for inventory,
+without an additional review checkbox. **Cancel file check** stops preparation;
+**Check file again** starts it again using the retained source.
 Source/mapping/format/shared-value/product-match/catalog changes invalidate earlier readiness
 and trigger fresh preparation. Selecting a new source resets its choices. Source replacement,
 cancellation, and unmount terminate the worker
@@ -183,6 +188,12 @@ collected problem, its source logical record, starting physical line, field, and
 value. Spreadsheet formula prefixes are neutralized in diagnostics. Display shortening never
 changes imported data.
 
+Both sales and inventory error downloads use the headings CSV Record Number, Starting File
+Line, Field with Problem, Original Value (First 200 Characters), and Problem Description.
+Field names use readable labels such as Quantity Sold, Purchase Cost per Unit, and Sale
+Line ID (Source Record Key). Unknown field names retain their original text. The record and starting line
+remain separate because a quoted CSV record can span several physical lines.
+
 Existing API limits remain 5,000 inventory rows and 100,000 sales rows per request. Larger sources
 within the source-size limit can be reviewed but are blocked from submission; no automatic
 splitting is performed. Files and pasted sources have a 25 MiB limit. Oversized files are rejected
@@ -214,10 +225,34 @@ retry state; it does not provide recovery across browser sessions.
 
 ## CSV exports
 
-Sales exports append the actual saved `source_record_key` to the existing columns. Unkeyed and
-manual sales remain blank; no replacement keys are invented. The importer automatically recognizes
-the export's date, SKU, quantity, and source-key fields and ignores its other columns. Saved keys
-continue to identify duplicate sale lines on reimport; unkeyed overlaps retain their existing limits.
+**Sales history** and **Stock changes** build their downloads from the complete saved records
+already loaded for the signed-in store. The exported rows match the dates and search on screen;
+Stock changes also applies the selected change type. Every matching row is included, regardless
+of the current table page. These buttons no longer call the direct API export endpoints.
+
+Their CSV files add the current product name, category, counting unit, store name, and currency
+alongside the recorded values. Product details describe the current catalog. Sale prices,
+sale amounts, delivery costs, stock changes, and stock-after-saving values remain the saved
+historical values; current catalog prices never replace them. Missing prices remain blank.
+Sales keep their actual saved Source Record Key; unkeyed and manual sales remain blank, with
+no replacement keys invented. The guided sales importer recognizes Sale Date, SKU, Quantity
+Sold, Selling Price, Sales Amount, and Source Record Key and ignores unrelated columns.
+Saved keys retain their duplicate-sale checks; unkeyed overlaps retain their existing limits.
+
+**Sales report** offers a separate **Download product summary (CSV)**. It combines the selected
+sales into one row per product and includes all matching products, the report dates and filters,
+sample-data status, generation time, and missing-price counts. This summary is a report, not
+a file of individual sales to reimport.
+
+**Download review history (CSV)** and **Download feedback (CSV)** continue to request API exports
+with `readable=true`. Direct API export requests without that option retain their technical
+headings and existing defaults. For all of these downloads, the first row is the column header;
+there are no decorative title rows.
+
+The client download helper quotes every field, prefixes formula-like text with a tab using the
+same guard as the API exports, and keeps missing values blank. Identifier trimming removes that
+guard tab when product codes and source keys are reimported. It does not add current prices to
+old sales or deliveries.
 
 Normal sales, stock-movement, and data-quality API CSV exports quote every field and prefix
 formula-like text (including Unicode variants and leading whitespace/control characters) with a

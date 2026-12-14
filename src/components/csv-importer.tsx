@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { CsvImportReview } from "@/components/csv-import-review";
-import type { CsvImportOptions } from "@/lib/guided-csv";
+import { csvIssueFieldLabel, type CsvImportOptions } from "@/lib/guided-csv";
 import {
   CSV_MAX_SOURCE_BYTES,
   type CsvPreparationSummary,
@@ -45,9 +45,9 @@ const EMPTY_PRODUCTS: Product[] = [];
 const preparationLabels: Partial<Record<Phase, string>> = {
   queued: "Waiting for typing to pause…",
   reading: "Reading CSV file…",
-  decoding: "Decoding CSV text…",
-  parsing: "Parsing CSV records…",
-  validating: "Validating CSV records…",
+  decoding: "Reading the file's text…",
+  parsing: "Finding rows and columns…",
+  validating: "Checking dates, quantities, and products…",
 };
 
 function recordPreparationTimings(operation: () => void) {
@@ -245,7 +245,7 @@ export function CsvImporter(props: ImporterProps) {
   const preparationReason =
     guide?.configurationErrors[0] ??
     (firstIssue
-      ? `Record ${firstIssue.record}, ${firstIssue.field}: ${firstIssue.message}`
+      ? `Record ${firstIssue.record}, ${csvIssueFieldLabel(firstIssue.field)}: ${firstIssue.message}`
       : error);
 
   function replacePreparation(nextPhase: Phase) {
@@ -447,18 +447,18 @@ export function CsvImporter(props: ImporterProps) {
           : preparing
             ? preparationLabels[phase]
             : phase === "cancelled"
-              ? "Preparation cancelled. Your source is retained."
+              ? "File check cancelled. Your selected file or pasted text is still here."
               : phase === "error"
                 ? summary?.guided
-                  ? "The extracted records are shown below."
+                  ? "The records read from your file are shown below."
                   : "No records could be read from this file."
                 : summary
-                  ? `${summary.rowCount.toLocaleString()} ${kind} records extracted.`
-                  : "Choose a file or paste CSV to prepare its records."}
+                  ? `${summary.rowCount.toLocaleString()} ${kind} records found.`
+                  : "Choose a CSV file or paste its text to check the records before saving."}
       </p>
       <p className="text-sm text-muted" aria-live="polite" data-csv-feedback>
         {importing
-          ? "Saving extracted records…"
+          ? "Saving records from your file…"
           : importFailed
             ? "Upload did not finish. Your selected file is kept."
             : ready
@@ -483,7 +483,7 @@ export function CsvImporter(props: ImporterProps) {
       {summary?.limitExceeded && (
         <p className="text-sm text-muted">
           This CSV has {summary.rowCount.toLocaleString()} rows; the maximum for one {kind} import
-          is {summary.rowLimit?.toLocaleString()}. No rows have been submitted.
+          is {summary.rowLimit?.toLocaleString()}. No rows have been sent for saving.
         </p>
       )}
       {!!summary?.ignoredRowCount && (
@@ -494,7 +494,7 @@ export function CsvImporter(props: ImporterProps) {
       <div className="flex flex-wrap gap-2">
         {preparing && (
           <Button type="button" variant="outline" onClick={cancelPreparation}>
-            Cancel preparation
+            Cancel file check
           </Button>
         )}
         {cancelled && (
@@ -504,7 +504,7 @@ export function CsvImporter(props: ImporterProps) {
             disabled={locked}
             onClick={() => setCancelled(false)}
           >
-            Prepare again
+            Check file again
           </Button>
         )}
       </div>

@@ -186,36 +186,32 @@ try {
     /Incomplete: 1 sale has no saved selling price/,
   );
   assert.match(
-    await page.getByRole("group", { name: "Revenue", exact: true }).innerText(),
+    await page.getByRole("group", { name: "Sales amount", exact: true }).innerText(),
     /₱20\.00/,
   );
-  await page.getByLabel("View", { exact: true }).selectOption("revenue");
-  await page.getByLabel("Chart type", { exact: true }).selectOption("pie");
-  assert.match(
-    await page.getByLabel("Product share legend", { exact: true }).innerText(),
-    /20\.00.*100%/,
-  );
+  assert.equal(await page.getByLabel("Show first", { exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Show forecasts and estimates", exact: true }).click();
   assert.match(await page.locator("main").innerText(), /No past forecast comparison is available/);
   report.checks.push(
-    "Inactive history, incomplete revenue, peso precision, revenue shares, and absent test evidence",
+    "Inactive history, incomplete revenue, peso precision, simplified report controls, and absent test evidence",
   );
   await page.getByRole("button", { name: "Record sale", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
-  assert.equal(await dialog.getByLabel("Actual selling price (PHP)").inputValue(), "19.125");
+  assert.equal(await dialog.getByLabel("Actual selling price per pc (PHP)").inputValue(), "19.125");
   await dialog.getByLabel("Date", { exact: true }).fill("2026-11-19");
   await dialog.getByLabel("Quantity", { exact: true }).fill("2");
-  await dialog.getByLabel("Actual selling price (PHP)").fill("12.3456");
+  await dialog.getByLabel("Actual selling price per pc (PHP)").fill("12.3456");
   await dialog.getByRole("button", { name: "Save sale", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal(report.writes[0].sellingPrice, 12.3456);
   assert.match(
-    await page.getByRole("group", { name: "Revenue", exact: true }).innerText(),
+    await page.getByRole("group", { name: "Sales amount", exact: true }).innerText(),
     /₱44\.69/,
   );
   await page.reload({ waitUntil: "domcontentloaded", timeout: 120000 });
-  await page.getByRole("group", { name: "Revenue", exact: true }).waitFor();
+  await page.getByRole("group", { name: "Sales amount", exact: true }).waitFor();
   assert.match(
-    await page.getByRole("group", { name: "Revenue", exact: true }).innerText(),
+    await page.getByRole("group", { name: "Sales amount", exact: true }).innerText(),
     /₱44\.69/,
   );
   report.checks.push(
@@ -224,25 +220,25 @@ try {
   await page.goto(`${base}inventory`, { waitUntil: "domcontentloaded", timeout: 120000 });
   await page.getByRole("tab", { name: "Products", exact: true }).click();
   await page
-    .getByPlaceholder("Search name, SKU, category, brand, model, or variant")
+    .getByPlaceholder("Search name, product code, category, brand, model, or size")
     .fill("USB-C 2m");
   const category = page.locator("details").filter({ hasText: "Synthetic attributes" }).first();
   if (!(await category.getAttribute("open"))) await category.locator("summary").click();
-  assert.match(await category.innerText(), /Cost ₱4\.13.*Sell ₱19\.13/s);
+  assert.match(await category.innerText(), /Purchase cost ₱4\.13.*Selling price ₱19\.13/s);
   await page.getByRole("button", { name: "Edit details", exact: true }).first().click();
   assert.equal(await dialog.getByLabel("Brand", { exact: true }).inputValue(), "Example");
   assert.equal(await dialog.getByLabel("Model", { exact: true }).inputValue(), "Model A");
   assert.equal(await dialog.getByLabel("Size / variant / cable type").inputValue(), "USB-C 2m");
-  await dialog.getByLabel("Lead time (days)").fill("");
-  await dialog.getByLabel("Safety stock", { exact: true }).fill("");
-  await dialog.getByLabel("Unit cost (PHP)").fill("");
+  await dialog.getByLabel("Delivery wait (days)").fill("");
+  await dialog.getByLabel("Extra stock to keep", { exact: true }).fill("");
+  await dialog.getByLabel("Purchase cost per unit (PHP)").fill("");
   await dialog.getByLabel("Selling price (PHP, optional)").fill("100");
   await dialog.getByRole("button", { name: "Save details", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal(product.unitCost, 4.1256);
   report.checks.push("Blank edit fields save successfully and retain catalog values");
   await page.getByRole("button", { name: "Correct stock count", exact: true }).first().click();
-  await dialog.getByLabel("Verified on-hand count (pc)").fill("");
+  await dialog.getByLabel("Quantity you counted (pc)").fill("");
   const writesBeforeBlankCount = report.writes.length;
   await dialog.getByRole("button", { name: "Save count correction", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
@@ -275,13 +271,13 @@ try {
   );
   await page.goto(`${base}sales-report`, { waitUntil: "domcontentloaded", timeout: 120000 });
   await page.getByRole("heading", { name: "Sales report", exact: true }).waitFor();
-  const estimates = page.getByRole("region", { name: "Estimated revenue", exact: true });
+  const estimates = page.getByRole("region", { name: "Estimated sales amount", exact: true });
   const estimateSearch = estimates.getByLabel("Find a product", { exact: true });
-  const estimateRows = estimates.getByRole("table", { name: "Estimated revenue by product" }).locator("tbody tr");
+  const estimateRows = estimates.getByRole("table", { name: "Estimated sales amount by product" }).locator("tbody tr");
   await estimates.getByText("11 products", { exact: true }).waitFor();
   assert.equal(await estimateRows.count(), 11);
   assert.equal(await estimates.getByRole("button", { name: "Next", exact: true }).count(), 0);
-  const estimateScroll = estimates.getByRole("region", { name: "Estimated revenue products", exact: true });
+  const estimateScroll = estimates.getByRole("region", { name: "Products with estimated sales amounts", exact: true });
   assert.equal(await estimateScroll.evaluate((element) => element.scrollHeight > element.clientHeight), true);
   await estimateSearch.fill("Searchable brand");
   await estimates
@@ -301,7 +297,7 @@ try {
   await page.getByRole("option", { name: /Synthetic cable.*SYNTHETIC-CABLE/ }).click();
   assert.equal(await unitFilter.inputValue(), "pc");
   assert.match(
-    await page.getByRole("group", { name: "Revenue", exact: true }).innerText(),
+    await page.getByRole("group", { name: "Sales amount", exact: true }).innerText(),
     /₱24\.69/,
   );
   await unitFilter.selectOption("can");

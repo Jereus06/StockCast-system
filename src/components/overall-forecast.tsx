@@ -204,21 +204,34 @@ export function OverallForecast({
         ).map(([name, score]) => (
           <Card key={name}>
             <CardContent className="space-y-2">
-              <h3 className="text-xs tracking-wide text-muted uppercase">{name}</h3>
+              <h3 className="text-xs tracking-wide text-muted uppercase">
+                {name === "Ensemble" ? "Combined methods (Ensemble)" : name}
+              </h3>
+              {name === "Ensemble" && (
+                <p className="text-xs text-muted">
+                  {mode === "browser-demo"
+                    ? "Combines the sample model and recent sales averages."
+                    : "Combines XGBoost and Moving Average estimates."}
+                </p>
+              )}
+              {name === "Moving Average" && (
+                <p className="text-xs text-muted">Uses the average of recent sales.</p>
+              )}
               {mode === "browser-demo" && name === "XGBoost" && (
-                <p className="text-xs text-muted">Demonstration forecasting method.</p>
+                <p className="text-xs text-muted">Sample forecasting method; this browser version is not verified as XGBoost.</p>
               )}
               <p className="text-sm">
                 Average error: <span className="font-semibold tabular">{metric(score?.mae)}</span>
               </p>
               {score ? (
                 <details className="text-xs text-muted">
-                  <summary className="cursor-pointer text-primary">Technical details</summary>
+                  <summary className="cursor-pointer text-primary">How forecast errors are measured</summary>
                   <p className="mt-2">
                     MAE: {metric(score.mae)} · RMSE: {metric(score.rmse)}
                   </p>
                   <p>
-                    Both measures describe combined {unit} per {period}.
+                    MAE is the average size of the error. RMSE gives more weight to large errors.
+                    Both measure the combined {unit} per {period}; lower is better.
                   </p>
                 </details>
               ) : (
@@ -242,7 +255,7 @@ export function OverallForecast({
             <CardDescription>
               {num(group.includedProductCount)} of {num(group.catalogProductCount)} products counted
               in {unit} included
-              {group.partial ? " · Partial coverage" : ""}.
+              {group.partial ? " · Some products or dates are left out" : ""}.
             </CardDescription>
           </div>
           <div className="grid gap-1.5 md:min-w-36">
@@ -253,8 +266,8 @@ export function OverallForecast({
               onChange={(event) => onChartTypeChange(event.target.value as ForecastChartType)}
             >
               <option value="line">Line</option>
-              <option value="area">Area</option>
-              <option value="candlestick">Candlestick</option>
+              <option value="area">Filled area</option>
+              <option value="candlestick">Range bars (candlestick)</option>
               <option value="step">Step</option>
             </Select>
           </div>
@@ -264,7 +277,7 @@ export function OverallForecast({
             aria-label="Overall forecast insight"
             className="mb-4 rounded-xl border border-border bg-surface-2 p-4 text-sm"
           >
-            <h3 className="mb-3 font-semibold">Short insight</h3>
+            <h3 className="mb-3 font-semibold">What this forecast means</h3>
             {isDemonstration && (
               <p className="mb-3 text-xs text-muted">Sample data for demonstration.</p>
             )}
@@ -282,7 +295,7 @@ export function OverallForecast({
             </dl>
             <details className="mt-4 border-t border-border pt-3">
               <summary className="cursor-pointer font-medium text-primary">
-                See coverage details
+                See included products and dates
               </summary>
               <div className="mt-3 space-y-2 text-xs text-muted">
                 <p>
@@ -334,7 +347,7 @@ export function OverallForecast({
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               {effectiveCompare
-                ? `The chart compares ${num(group.comparison.productCount)} products with results for all three methods. The insight above still describes all ${num(group.includedProductCount)} included products.`
+                ? `The chart compares ${num(group.comparison.productCount)} products with results for all three methods. The explanation above still describes all ${num(group.includedProductCount)} included products.`
                 : `Adds the recommended estimate for the same ${num(group.includedProductCount)} products on each forecast date.`}
               {hasEstimate && ` Chart values are ${unit} per ${chartPeriod}.`}
             </p>

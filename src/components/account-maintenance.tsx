@@ -37,7 +37,7 @@ export function AccountMaintenance() {
   const staffMembers = members.filter((member) => member.role === "staff");
 
   const loadMembers = useCallback(
-    async (failurePrefix = "Unable to load staff access.") => {
+    async (failurePrefix = "The staff list could not be loaded.") => {
       if (!ownerKey) return;
       const requestVersion = ++listVersion.current;
       setMembersStatus("loading");
@@ -153,7 +153,7 @@ export function AccountMaintenance() {
           item.id === member.id ? { ...item, isActive: !member.isActive } : item,
         ),
       );
-      toast.success(member.isActive ? "Staff access disabled." : "Staff access restored.");
+      toast.success(member.isActive ? "This staff member can no longer sign in." : "This staff member can sign in again.");
       await loadMembers("Staff access was updated, but the staff list could not be refreshed.");
     } catch (error) {
       if (version !== accountVersion.current) return;
@@ -168,7 +168,7 @@ export function AccountMaintenance() {
   return (
     <div className="grid gap-4 rounded-xl border border-border bg-surface p-4 text-fg shadow-card">
       <div>
-        <p className="font-medium">Account maintenance</p>
+        <p className="font-medium">Password and staff access</p>
         <p className="text-sm text-muted">Changing your password signs you out on all devices.</p>
       </div>
       <form onSubmit={changePassword} className="grid gap-3">
@@ -309,7 +309,7 @@ export function AccountMaintenance() {
             </div>
             {membersStatus === "loading" && (
               <p className="text-sm text-muted" role="status">
-                Loading staff access…
+                Loading staff accounts…
               </p>
             )}
             {membersStatus === "error" && (
@@ -354,7 +354,7 @@ export function AccountMaintenance() {
                     >
                       <span>
                         {member.displayName} · {member.email} ·{" "}
-                        {member.isActive ? "active" : "disabled"}
+                        {member.isActive ? "can sign in" : "sign-in blocked"}
                       </span>
                       <Button
                         type="button"
@@ -365,11 +365,11 @@ export function AccountMaintenance() {
                       >
                         {pendingAction === `member:${member.id}`
                           ? member.isActive
-                            ? "Disabling…"
-                            : "Restoring…"
+                            ? "Blocking sign-in…"
+                            : "Allowing sign-in…"
                           : member.isActive
-                            ? "Disable"
-                            : "Restore"}
+                            ? "Block sign-in"
+                            : "Allow sign-in"}
                       </Button>
                     </div>
                   ))}

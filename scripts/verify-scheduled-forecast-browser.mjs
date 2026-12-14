@@ -257,9 +257,9 @@ try {
   });
   for (const [nextStage, expected] of [
     ["running", "Updating forecasts"],
-    ["completed", "Forecast saved through"],
+    ["completed", "The saved forecast ends on"],
     ["failed", "Synthetic scheduled test failure"],
-    ["expired", "Forecast expired"],
+    ["expired", "The forecast period ended"],
   ]) {
     stage = nextStage;
     const started = performance.now();
@@ -333,7 +333,7 @@ try {
   legacyStatus = true;
   stage = "completed";
   await page.waitFor(
-    `document.body.innerText.includes('Forecast saved through')`,
+    `document.body.innerText.includes('The saved forecast ends on')`,
     "legacy API without forecast-status falls back to full reads",
     20_000,
   );

@@ -36,9 +36,9 @@ export function ReceiveStockDialog({
   const suggested = row?.reorderQty ?? 0;
   const description =
     row?.demandAvailable === false
-      ? "Demand is unavailable. Enter the quantity actually delivered."
+      ? "No sales estimate is available. Enter the quantity actually delivered."
       : suggested > 0
-        ? `Suggested reorder is ${num(suggested)} ${product?.unit}. Enter the quantity actually delivered.`
+        ? `Suggested order: ${num(suggested)} ${product?.unit}. Enter the quantity actually delivered.`
         : "Enter the quantity actually delivered.";
 
   return (
@@ -167,18 +167,15 @@ function ReceiveStockForm({
         <p className="font-medium">{product.name}</p>
         <p className="text-muted">
           {currentProduct ? (
-            <>On hand {quantity(currentProduct.currentStock)}</>
+            <>Current stock: {quantity(currentProduct.currentStock)} {currentProduct.unit}</>
           ) : (
             "Current stock is unavailable."
-          )}
-          {row && row.demandAvailable !== false && (
-            <> · Restock threshold {num(Math.ceil(row.reorderPoint))}</>
           )}
         </p>
         {!active && (
           <p className="mt-1 text-muted">
             {retrying
-              ? "This product is inactive or unavailable. Retry the unchanged submission to confirm whether it saved."
+              ? "This product is inactive or missing. Keep the same details and save again to check whether the delivery was saved."
               : "This product is inactive or unavailable. An owner must activate it before recording a new delivery."}
           </p>
         )}
@@ -228,7 +225,7 @@ function ReceiveStockForm({
         </p>
       </div>
       <Button type="submit" disabled={saving || !canReceiveStock || (!active && !retrying)}>
-        Add to inventory
+        {saving ? "Saving delivery…" : "Save delivery"}
       </Button>
     </form>
   );

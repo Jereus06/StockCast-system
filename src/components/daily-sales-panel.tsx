@@ -307,7 +307,7 @@ export function DailySalesPanel() {
 
       <div className="rounded-2xl border border-border bg-surface p-4 sm:px-5">
         <Label htmlFor="daily-sales-search" className="text-xs text-muted">
-          Search products or SKU
+          Search product names or codes
         </Label>
         <div className="relative mt-2">
           <Search
@@ -319,7 +319,7 @@ export function DailySalesPanel() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Find a product by name or SKU…"
+            placeholder="Find a product by name or code (SKU)…"
             aria-describedby="daily-sales-search-help"
             className="rounded-xl pr-12 pl-10 [&::-webkit-search-cancel-button]:appearance-none"
           />
@@ -335,7 +335,7 @@ export function DailySalesPanel() {
           )}
         </div>
         <p id="daily-sales-search-help" className="mt-2 text-xs text-muted">
-          Filter the list and totals by product name or SKU.
+          Filter the list and totals by product name or product code (SKU).
         </p>
       </div>
 
@@ -362,7 +362,7 @@ export function DailySalesPanel() {
             </div>
             <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
               <ReceiptText className="mb-3 size-5 text-primary" aria-hidden="true" />
-              <p className="text-xs text-muted">Total amount</p>
+              <p className="text-xs text-muted">Total sales amount</p>
               <p
                 className="mt-1 text-3xl font-medium tracking-tight tabular"
                 data-testid="daily-sales-total-amount"
@@ -435,16 +435,16 @@ export function DailySalesPanel() {
                             Product
                           </th>
                           <th scope="col" className="px-3 py-3 font-medium">
-                            SKU
+                            Product code (SKU)
                           </th>
                           <th scope="col" className="min-w-24 px-4 py-3 text-center font-medium">
-                            Quantity
+                            Quantity sold
                           </th>
                           <th scope="col" className="min-w-20 py-3 pr-3 pl-4 font-medium">
                             Unit
                           </th>
                           <th scope="col" className="px-5 py-3 text-center font-medium">
-                            Total amount
+                            Sales amount
                           </th>
                         </tr>
                       </thead>
@@ -516,7 +516,7 @@ export function DailySalesPanel() {
                 </h4>
                 <p className="mt-2 max-w-xs text-sm text-muted">
                   {noMatches
-                    ? "Try a different product name or SKU, or clear your search to see all sales for these dates."
+                    ? "Try a different product name or code, or clear your search to see all sales for these dates."
                     : `There are no saved sales for ${mode === "day" ? "this day" : "these dates"}. Choose another date to explore your records.`}
                 </p>
                 {noMatches ? (
@@ -543,7 +543,7 @@ export function DailySalesPanel() {
               </div>
             )}
             <p className="border-t border-border px-5 py-4 text-xs leading-relaxed text-muted sm:px-6">
-              Returns are shown in Stock movements and are not deducted from these sales totals.
+              Returns are shown in Stock changes. They do not reduce these sales totals.
             </p>
           </div>
         </>

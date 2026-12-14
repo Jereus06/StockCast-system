@@ -122,13 +122,13 @@ export function estimatedRevenue(
   const unavailableReason = predictedQuantity != null
     ? undefined
     : expired
-      ? `The forecast period ended${Number.isFinite(savedEnd) ? ` on ${new Date(savedEnd).toISOString().slice(0, 10)}` : ""}. Add recent sales or review missing sales dates, then refresh forecasts. Refreshing alone does not move old sales history forward.`
+      ? `The forecast period ended${Number.isFinite(savedEnd) ? ` on ${new Date(savedEnd).toISOString().slice(0, 10)}` : ""}. Add recent sales or check dates with missing records, then refresh forecasts. Refreshing alone cannot add newer sales records.`
       : forecast?.unavailableReason ??
         (!forecast || !points.length
-          ? "No current forecast is available for this product. Check its sales history and the latest forecast run."
+          ? "No current forecast is available for this product. Check its sales history and the latest forecast update."
           : !complete
-            ? "The saved forecast has missing dates. Refresh forecasts to generate a complete period."
-            : "The selected method has no usable forecast for this product. Choose the recommended method or refresh forecasts.");
+            ? "Some dates are missing from the saved forecast. Refresh forecasts to create estimates for the full period."
+            : "The selected method has no available forecast for this product. Choose the recommended method or refresh forecasts.");
   return {
     productId: product.id,
     method,

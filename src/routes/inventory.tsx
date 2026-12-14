@@ -60,7 +60,7 @@ function InventoryPage() {
           </TabsTrigger>
           <TabsTrigger value="sales">
             <ReceiptText className="size-4" aria-hidden="true" />
-            Sales ledger
+            Sales history
           </TabsTrigger>
           <TabsTrigger value="daily-sales" className="gap-2">
             <CalendarDays className="size-4" aria-hidden="true" />
@@ -68,7 +68,7 @@ function InventoryPage() {
           </TabsTrigger>
           <TabsTrigger value="movements">
             <ArrowRightLeft className="size-4" aria-hidden="true" />
-            Stock movements
+            Stock changes
           </TabsTrigger>
           <TabsTrigger value="settings">
             {canManageSettings ? (
@@ -152,11 +152,11 @@ function SalesImportCard() {
           error.code !== "duplicate_source_record_key" &&
           error.code !== "source_record_key_conflict",
       );
-      const messages = [`Imported ${result.acceptedRows} sales rows.`];
-      if (skipped) messages.push(`${skipped} already imported rows skipped.`);
+      const messages = [`Added ${result.acceptedRows} sales records.`];
+      if (skipped) messages.push(`${skipped} records were already saved and were skipped.`);
       if (conflicts.length)
         messages.push(
-          `${conflicts.length} rows have conflicting Source Record Keys (first at row ${conflicts[0].row}).`,
+          `${conflicts.length} rows reuse a sale ID (Source Record Key) with different details. Check row ${conflicts[0].row} first.`,
         );
       if (otherRejected)
         messages.push(
@@ -164,14 +164,17 @@ function SalesImportCard() {
         );
       if (result.rejectedRows) {
         toast.warning(messages.join(" "), {
-          description: "Your CSV is kept. Review skipped and rejected rows before retrying.",
+          description:
+            "Your file is still here. Check the skipped rows and fix any rejected rows before trying again.",
         });
       } else {
         toast.success(messages.join(" "));
       }
       return result.rejectedRows === 0;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Import failed");
+      toast.error(
+        error instanceof Error ? error.message : "Could not add the sales records. Try again.",
+      );
       throw error;
     }
   }
@@ -179,9 +182,9 @@ function SalesImportCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Import CSV</CardTitle>
+        <CardTitle>Add sales from a file</CardTitle>
         <CardDescription>
-          Upload a sales file and review the records before importing.
+          Upload a CSV spreadsheet file, check the records, then add them to Sales history.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -190,7 +193,7 @@ function SalesImportCard() {
           kind="sales"
           products={products}
           rowLimit={mode === "api" ? CSV_API_ROW_LIMITS.sales : null}
-          importLabel="Upload CSV"
+          importLabel="Add sales records"
           placeholder={"Date,SKU,Quantity,Actual Selling Price,Sales Amount,Source Record Key"}
           onImport={importPreparedRows}
         />
@@ -285,7 +288,7 @@ function SettingsPanel() {
       }
       toast.success("Settings saved.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Save failed");
+      toast.error(error instanceof Error ? error.message : "Could not save settings. Try again.");
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -316,7 +319,7 @@ function SettingsPanel() {
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="settings-forecast-horizon">Forecast horizon</Label>
+          <Label htmlFor="settings-forecast-horizon">Days ahead to predict</Label>
           <Input
             ref={forecastHorizonInput}
             id="settings-forecast-horizon"
@@ -342,7 +345,7 @@ function SettingsPanel() {
             ))}
           </datalist>
           <p id="settings-forecast-horizon-help" className="text-xs text-muted">
-            Days ahead to forecast (1–365).
+            Choose 1–365 days. This is how far ahead the next forecast will estimate sales.
           </p>
           {forecastHorizonError && (
             <p id="settings-forecast-horizon-error" className="text-sm text-warning" role="alert">
@@ -351,7 +354,7 @@ function SettingsPanel() {
           )}
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="settings-cover-days">Cover days after delivery</Label>
+          <Label htmlFor="settings-cover-days">Days stock should last after delivery</Label>
           <Input
             ref={coverDaysInput}
             id="settings-cover-days"
@@ -373,6 +376,9 @@ function SettingsPanel() {
               <option key={n} value={n} label={`${n} days`} />
             ))}
           </datalist>
+          <p className="text-xs text-muted">
+            Used to suggest how much to order, together with delivery wait and extra stock.
+          </p>
         </div>
         <div className="rounded-xl border border-border bg-surface-2 p-4">
           <p className="text-sm font-medium">
@@ -405,7 +411,7 @@ function SettingsPanel() {
             <p className="font-medium">Forecast methods</p>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="settings-ma-window">Moving Average window (days)</Label>
+            <Label htmlFor="settings-ma-window">Days used for the Moving Average</Label>
             <Select
               id="settings-ma-window"
               aria-describedby="settings-ma-window-help settings-ma-window-status"
@@ -420,7 +426,7 @@ function SettingsPanel() {
               ))}
             </Select>
             <p id="settings-ma-window-help" className="text-xs text-muted">
-              Sales days used for each average.
+              Moving Average predicts sales by averaging this many recent days.
             </p>
             <p id="settings-ma-window-status" className="text-xs text-muted" role="status">
               {draft.maWindow !== settings.maWindow
@@ -429,7 +435,11 @@ function SettingsPanel() {
             </p>
           </div>
           <div className="grid gap-1.5">
-            <Label>Forecast product limit</Label>
+            <Label>
+              {mode === "api"
+                ? "Maximum products to train with XGBoost"
+                : "Maximum products for the demo model"}
+            </Label>
             <Select
               value={String(draft.topNProducts)}
               disabled={saving}
@@ -441,7 +451,11 @@ function SettingsPanel() {
                 </option>
               ))}
             </Select>
-            <p className="text-xs text-muted">Uses products with enough sales history.</p>
+            <p className="text-xs text-muted">
+              Only products with enough sales history can use{" "}
+              {mode === "api" ? "XGBoost" : "the demo model"}. Other products may use a simpler
+              sales estimate.
+            </p>
           </div>
         </div>
         <Button

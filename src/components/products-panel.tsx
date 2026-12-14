@@ -140,7 +140,7 @@ export function ProductsPanel() {
         <div className="relative flex flex-wrap items-center justify-between gap-5 p-5 sm:p-7">
           <div>
             <p className="mb-2 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/90 uppercase">
-              <Package2 className="size-4" aria-hidden="true" /> Product catalog
+              <Package2 className="size-4" aria-hidden="true" /> Your product list
             </p>
             <h2 className="font-display text-3xl font-medium tracking-tight">Products</h2>
             <p className="mt-2 text-sm text-white/90">
@@ -175,7 +175,7 @@ export function ProductsPanel() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, SKU, category, brand, model, or variant"
+              placeholder="Search name, product code, category, brand, model, or size"
               aria-label="Search inventory products"
             />
           </div>
@@ -236,7 +236,7 @@ export function ProductsPanel() {
             <CardTitle>Import inventory</CardTitle>
             <CardDescription>
               Update stock counts and add products from a CSV. Matching inactive products become
-              active. Import sales in Sales ledger.
+              active. Import sales in Sales history.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
@@ -305,14 +305,14 @@ export function ProductsPanel() {
                 : action?.kind === "photo"
                   ? "Choose a photo or use your camera."
                   : action?.kind === "edit"
-                    ? "Update this product's catalog details."
+                    ? "Update this product's saved details."
                     : action?.kind === "count"
-                      ? "Enter the verified on-hand balance. Changes are recorded as stock-count adjustments."
+                      ? "Count the stock you have, then enter that quantity. The change is saved in Stock changes."
                       : action?.kind === "delete"
-                        ? "Delete an unused product, or explicitly choose to remove its stock and saved records too."
+                        ? "Delete an unused product. If it has stock or saved records, you must also choose to delete those records."
                         : selectedProduct?.isActive === false
-                          ? "Make this product available for new sales and stock movements."
-                          : "Inactive products are excluded from new sales, stock movements, and restocking advice. Existing records and the stock balance are retained."}
+                          ? "Allow new sales, stock changes, and restocking suggestions for this product."
+                          : "Stop new sales, stock changes, and restocking suggestions for this product. Its saved records and stock count are kept."}
             </DialogDescription>
           </DialogHeader>
           {canManageProducts && adding && (
@@ -407,7 +407,7 @@ const ProductCards = memo(function ProductCards({
             ? "No products match your search and status filter."
             : canManageProducts
               ? "No products yet. Add a product or import inventory."
-              : "Your catalog is empty. An owner can add products."}
+              : "Your product list is empty. An owner can add products."}
         </CardContent>
       </Card>
     );
@@ -476,7 +476,7 @@ const ProductCard = memo(function ProductCard({
             </Badge>
           </div>
           <p className="text-xs leading-relaxed break-words text-muted">
-            {product.sku} · {product.category} · Cost {peso(product.unitCost)} · Sell{" "}
+            {product.sku} · {product.category} · Purchase cost {peso(product.unitCost)} · Selling price{" "}
             {peso(product.sellingPrice)} / {product.unit}
             {[product.brand, product.model, product.variant].filter(Boolean).join(" | ")}
           </p>
@@ -489,14 +489,14 @@ const ProductCard = memo(function ProductCard({
               </dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-xs text-muted">Lead time</dt>
+              <dt className="text-xs text-muted">Delivery wait</dt>
               <dd className="mt-1 font-medium tabular">
                 {num(product.leadTimeDays)}{" "}
                 <span className="text-xs font-normal text-muted">days</span>
               </dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-xs text-muted">Safety stock</dt>
+              <dt className="text-xs text-muted">Extra stock to keep</dt>
               <dd className="mt-1 font-medium break-words tabular">
                 {quantity(product.safetyStock)}{" "}
                 <span className="text-xs font-normal text-muted">{product.unit}</span>
@@ -618,7 +618,7 @@ function ProductDetailsForm({
     setError(null);
     try {
       const sku = displayedSku.trim();
-      if (!sku) throw new Error("SKU is required.");
+      if (!sku) throw new Error("Enter a product code (SKU).");
       for (const [label, value] of [
         ["Name", draft.name],
         ["Category", draft.category],
@@ -639,23 +639,23 @@ function ProductDetailsForm({
           : null,
         leadTimeDays: nonnegativeNumber(
           draft.leadTimeDays.trim() || (product ? String(product.leadTimeDays) : ""),
-          "Lead time",
+          "Delivery wait",
           0,
         ),
         safetyStock: nonnegativeNumber(
           draft.safetyStock.trim() || (product ? String(product.safetyStock) : ""),
-          "Safety stock",
+          "Extra stock to keep",
           3,
         ),
         unitCost: nonnegativeNumber(
           draft.unitCost.trim() || (product ? String(product.unitCost) : ""),
-          "Unit cost",
+          "Purchase cost per unit",
           4,
         ),
       };
       const openingStock = product
         ? null
-        : nonnegativeNumber(draft.currentStock, "Opening stock", 3);
+        : nonnegativeNumber(draft.currentStock, "Starting stock quantity", 3);
       const signature = JSON.stringify({ ...details, currentStock: openingStock });
       const retrying = !product && retry.current?.signature === signature;
       if (
@@ -665,7 +665,7 @@ function ProductDetailsForm({
           (item) => item.id !== product?.id && item.sku.trim().toLowerCase() === sku.toLowerCase(),
         )
       ) {
-        throw new Error("Another product already uses this SKU. Choose a unique SKU.");
+        throw new Error("Another product already uses this product code (SKU). Enter a different code.");
       }
       if (!product && !retrying)
         retry.current = {
@@ -703,7 +703,7 @@ function ProductDetailsForm({
       <fieldset disabled={saving} className="grid gap-3 sm:grid-cols-2">
         <TextField
           id={`${prefix}-sku`}
-          label="SKU"
+          label="Product code (SKU)"
           value={displayedSku}
           onChange={(value) => edit("sku", value)}
           required
@@ -797,7 +797,7 @@ function ProductDetailsForm({
         </div>
         <TextField
           id={`${prefix}-unit`}
-          label="Unit"
+          label="Counting unit"
           hint="How you count this product, such as piece, can, box, or kg. Use the same unit in sales and stock records."
           value={draft.unit}
           onChange={(value) => edit("unit", value)}
@@ -807,14 +807,14 @@ function ProductDetailsForm({
         {!product && (
           <NumericField
             id={`${prefix}-stock`}
-            label="Opening stock"
+            label="Starting stock quantity"
             value={draft.currentStock}
             onChange={(value) => edit("currentStock", value)}
           />
         )}
         <NumericField
           id={`${prefix}-lead`}
-          label="Lead time (days)"
+          label="Delivery wait (days)"
           hint="How many days a supplier usually takes to deliver after you order."
           required={!product}
           value={draft.leadTimeDays}
@@ -823,7 +823,7 @@ function ProductDetailsForm({
         />
         <NumericField
           id={`${prefix}-safety`}
-          label="Safety stock"
+          label="Extra stock to keep"
           hint="Extra stock you want to keep in case sales rise or a delivery is late."
           required={!product}
           value={draft.safetyStock}
@@ -831,7 +831,7 @@ function ProductDetailsForm({
         />
         <NumericField
           id={`${prefix}-cost`}
-          label="Unit cost (PHP)"
+          label="Purchase cost per unit (PHP)"
           hint="What you pay for one unit. Used for stock value and purchase estimates."
           required={!product}
           value={draft.unitCost}
@@ -840,12 +840,12 @@ function ProductDetailsForm({
         />
       </fieldset>
       {!product && (
-        <p className="text-xs text-muted">SKU is filled in automatically. You can change it.</p>
+        <p className="text-xs text-muted">The product code (SKU) identifies this item. It is filled in automatically; you can change it.</p>
       )}
       {product && (
         <p className="text-xs text-muted">
           Keep the same counting unit; existing stock and sales quantities are not converted. Leave
-          lead time, safety stock, or unit cost blank to keep its saved value. Enter 0 only when it
+          delivery wait, extra stock, or purchase cost blank to keep its saved value. Enter 0 only when it
           is correct. These fields do not need to be cleared to delete a product.
         </p>
       )}
@@ -856,7 +856,7 @@ function ProductDetailsForm({
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving || !canManageProducts}>
-          {saving ? "Saving…" : product ? "Save details" : "Add to catalog"}
+          {saving ? "Saving…" : product ? "Save details" : "Add product"}
         </Button>
         <Button type="button" variant="outline" disabled={saving} onClick={onDone}>
           Cancel
@@ -918,13 +918,13 @@ function StockCountForm({
       <div className="rounded-xl bg-surface-2 p-3 text-sm">
         <p className="font-medium">{product.name}</p>
         <p className="text-muted">
-          Current balance: {quantity(product.currentStock)} {product.unit}
+          Current stock: {quantity(product.currentStock)} {product.unit}
         </p>
       </div>
       <fieldset disabled={saving}>
         <NumericField
           id={`count-${product.id}`}
-          label={`Verified on-hand count (${product.unit})`}
+          label={`Quantity you counted (${product.unit})`}
           required={false}
           value={stock}
           onChange={setStock}
@@ -935,7 +935,7 @@ function StockCountForm({
       </fieldset>
       <p className="text-xs text-muted">
         Leave blank to keep the current count. Enter 0 for no stock. Record deliveries, returns, and
-        write-offs separately. Setting stock to zero does not erase its history.
+        damaged or lost stock separately. Setting stock to zero does not erase its history.
       </p>
       {error && (
         <p className="text-sm text-danger" role="alert">
@@ -976,7 +976,7 @@ function ProductDeleteForm({
     try {
       const result = await deleteProduct(product.id, deleteHistory);
       toast.success(
-        result.deletedRows ? `Deleted ${product.name}.` : "Product is no longer in the catalog.",
+        result.deletedRows ? `Deleted ${product.name}.` : "Product is no longer in your product list.",
       );
       onDone();
     } catch (failure) {
@@ -1091,7 +1091,7 @@ function ProductStatusForm({
 function nonnegativeNumber(raw: string, label: string, precision: number) {
   const value = Number(raw);
   if (!raw.trim() || !Number.isFinite(value) || value < 0)
-    throw new Error(`${label} must be a nonnegative number.`);
+    throw new Error(`${label} must be a number that is zero or more.`);
   if (precision === 0 && !Number.isSafeInteger(value))
     throw new Error(`${label} must be a whole number.`);
   if (precision > 0 && Number(value.toFixed(precision)) !== value) {

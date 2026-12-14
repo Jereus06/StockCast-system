@@ -92,7 +92,7 @@ export function RecordSaleDialog({ trigger }: { trigger?: ReactNode }) {
       return;
     }
     if (!retrying && date > businessDateISO(timezone)) {
-      toast.error("Use the business's current date or an earlier date.");
+      toast.error("Choose today or an earlier date, using your store's time zone.");
       return;
     }
     if (!selected || (!retrying && !active)) {
@@ -100,7 +100,7 @@ export function RecordSaleDialog({ trigger }: { trigger?: ReactNode }) {
       return;
     }
     if (!retrying && n > selected.currentStock) {
-      toast.error("The sale quantity exceeds the product's on-hand stock.");
+      toast.error("The quantity sold is more than the stock currently recorded for this product.");
       return;
     }
     if (!retrying)
@@ -142,7 +142,7 @@ export function RecordSaleDialog({ trigger }: { trigger?: ReactNode }) {
         <DialogHeader>
           <DialogTitle>Record a sale</DialogTitle>
           <DialogDescription>
-            Enter what sold. The quantity is deducted from your stock.
+            Enter what sold. Saving the sale subtracts that quantity from your stock.
           </DialogDescription>
         </DialogHeader>
         {!products.length && (
@@ -170,7 +170,7 @@ export function RecordSaleDialog({ trigger }: { trigger?: ReactNode }) {
               <p className="text-xs text-muted [overflow-wrap:anywhere]">
                 {currentProduct ? (
                   <>
-                    On hand: {quantity(currentProduct.currentStock)} {currentProduct.unit}
+                    Current stock: {quantity(currentProduct.currentStock)} {currentProduct.unit}
                   </>
                 ) : (
                   "Current stock is unavailable."
@@ -180,13 +180,13 @@ export function RecordSaleDialog({ trigger }: { trigger?: ReactNode }) {
             {selectedProductId && !active && (
               <p className="text-xs text-muted">
                 {retrying
-                  ? "Retry the unchanged submission to confirm whether it saved."
+                  ? "Keep the same details and save again to check whether the sale was saved."
                   : "Choose an active product for a new sale."}
               </p>
             )}
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="sale-date">Date</Label>
+            <Label htmlFor="sale-date">Sale date</Label>
             <Input
               id="sale-date"
               type="date"
@@ -198,7 +198,7 @@ export function RecordSaleDialog({ trigger }: { trigger?: ReactNode }) {
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="sale-qty">Quantity</Label>
+            <Label htmlFor="sale-qty">Quantity sold</Label>
             <Input
               id="sale-qty"
               type="number"
@@ -212,7 +212,7 @@ export function RecordSaleDialog({ trigger }: { trigger?: ReactNode }) {
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="sale-price">Actual selling price (PHP)</Label>
+            <Label htmlFor="sale-price">Actual selling price per {selected?.unit || "unit"} (PHP)</Label>
             <Input
               id="sale-price"
               type="number"

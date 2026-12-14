@@ -19,7 +19,7 @@ export function AccountAccessCard() {
         if (active) setOptions(value);
       })
       .catch(() => {
-        if (active) setError("Sign-in options could not be loaded. Reopen Settings to try again.");
+        if (active) setError("Sign-in options could not be loaded. Reopen Account & settings to try again.");
       });
     return () => {
       active = false;
@@ -57,14 +57,14 @@ export function AccountAccessCard() {
             <dd className="break-all">{session.email}</dd>
           </div>
           <div>
-            <dt className="text-muted">Access</dt>
+            <dt className="text-muted">Account role</dt>
             <dd className="capitalize">{session.role}</dd>
           </div>
         </dl>
         <details className="text-sm">
-          <summary className="cursor-pointer text-muted">Store reference</summary>
+          <summary className="cursor-pointer text-muted">Store ID for sign-in and support</summary>
           <dl className="mt-2">
-            <dt className="text-xs text-muted">Business ID</dt>
+            <dt className="text-xs text-muted">Store ID (Business ID)</dt>
             <dd className="mt-1 break-all font-mono text-xs">{session.businessId}</dd>
           </dl>
         </details>

@@ -14,7 +14,7 @@ export function AppErrorComponent() {
       <h1 className="text-lg font-semibold">Something went wrong</h1>
       <p className="max-w-md text-sm text-muted">
         This page could not be displayed. Reload it to try again. If the problem continues, contact
-        support.
+        the person who manages StockCast.
       </p>
       <button
         type="button"

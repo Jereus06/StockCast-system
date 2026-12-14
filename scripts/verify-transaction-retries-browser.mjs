@@ -429,7 +429,7 @@ try {
     });
     await Promise.all([failedRequest, save(buttonName)]);
     await dialog().locator('button[type="submit"]:not(:disabled)').waitFor();
-    await page.getByText("Failed to fetch", { exact: true }).last().waitFor();
+    await page.getByText("StockCast did not receive a response. Check your connection. If you were saving an entry, check the saved records before entering it again.", { exact: true }).last().waitFor();
     assert.equal(await dialog().isVisible(), true);
   }
   async function openSale(qty) {
@@ -453,7 +453,7 @@ try {
     await expandProductCategory();
     await page.getByRole("button", { name: "Correct stock count", exact: true }).click();
     await dialog()
-      .getByLabel("Verified on-hand count (piece)", { exact: true })
+      .getByLabel("Quantity you counted (piece)", { exact: true })
       .fill(String(quantity));
   }
   async function openProduct(name, sku = "") {
@@ -462,12 +462,12 @@ try {
     await dialog().getByLabel("Name", { exact: true }).fill(name);
     await dialog().getByLabel("Category", { exact: true }).selectOption("__new__");
     await dialog().getByLabel("New category", { exact: true }).fill("Synthetic create retry");
-    if (sku) await dialog().getByLabel("SKU", { exact: true }).fill(sku);
-    await dialog().getByLabel("Unit", { exact: true }).fill("piece");
-    await dialog().getByLabel("Opening stock", { exact: true }).fill("20");
-    await dialog().getByLabel("Lead time (days)", { exact: true }).fill("2");
-    await dialog().getByLabel("Safety stock", { exact: true }).fill("0");
-    await dialog().getByLabel("Unit cost (PHP)", { exact: true }).fill("1");
+    if (sku) await dialog().getByLabel("Product code (SKU)", { exact: true }).fill(sku);
+    await dialog().getByLabel("Counting unit", { exact: true }).fill("piece");
+    await dialog().getByLabel("Starting stock quantity", { exact: true }).fill("20");
+    await dialog().getByLabel("Delivery wait (days)", { exact: true }).fill("2");
+    await dialog().getByLabel("Extra stock to keep", { exact: true }).fill("0");
+    await dialog().getByLabel("Purchase cost per unit (PHP)", { exact: true }).fill("1");
   }
   async function productSnapshot(productId) {
     return page.evaluate(async (id) => {
@@ -524,17 +524,17 @@ try {
     // Hovering the toast stack can otherwise keep it over the tab indefinitely.
     await page.mouse.move(0, 0);
     await page.waitForFunction(() => !document.querySelector("[data-sonner-toast]"));
-    await page.getByRole("tab", { name: "Stock movements", exact: true }).click();
+    await page.getByRole("tab", { name: "Stock changes", exact: true }).click();
     const writeOff = movementType === "write_off";
     await page
-      .getByRole("button", { name: writeOff ? "Write off stock" : "Record return", exact: true })
+      .getByRole("button", { name: writeOff ? "Remove damaged or lost stock" : "Record return", exact: true })
       .click();
     await dialog().getByLabel("Active product", { exact: true }).selectOption(product.id);
     await dialog()
-      .getByLabel(writeOff ? "Quantity to write off" : "Quantity returned")
+      .getByLabel(writeOff ? "Quantity to remove" : "Quantity returned")
       .fill(String(quantity));
     if (writeOff)
-      await dialog().getByLabel("Reason for write-off").fill("Synthetic inactive retry");
+      await dialog().getByLabel("Reason for removing stock").fill("Synthetic inactive retry");
   }
   async function submitHandler() {
     await dialog()
@@ -571,17 +571,17 @@ try {
   }
 
   await page.getByRole("button", { name: "Add product", exact: true }).click();
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), "STA-001");
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), "STA-001");
   await dialog().getByLabel("Category", { exact: true }).selectOption("Test");
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), "TES-001");
-  await dialog().getByLabel("SKU", { exact: true }).fill("SUPPLIER-OVERRIDE");
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), "TES-001");
+  await dialog().getByLabel("Product code (SKU)", { exact: true }).fill("SUPPLIER-OVERRIDE");
   await dialog().getByLabel("Category", { exact: true }).selectOption("Staples");
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), "STA-001");
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), "STA-001");
   await dialog().getByLabel("Category", { exact: true }).selectOption("__new__");
   await dialog().getByLabel("New category", { exact: true }).fill("Cleaning supplies");
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), "CLE-001");
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), "CLE-001");
   await dialog().getByLabel("New category", { exact: true }).fill("Electronics");
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), "ELE-001");
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), "ELE-001");
   await dialog().getByRole("button", { name: "Cancel", exact: true }).click();
   await dialog().waitFor({ state: "hidden" });
   console.log(
@@ -609,7 +609,7 @@ try {
   });
   await page.getByRole("button", { name: "Add product", exact: true }).click();
   await dialog().getByLabel("Category", { exact: true }).selectOption("Beverages");
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), "BVR-006");
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), "BVR-006");
   await dialog().getByLabel("Name", { exact: true }).fill("Synthetic beverage example");
   await mkdir("benchmarks/product-sku", { recursive: true });
   await dialog().screenshot({ path: "benchmarks/product-sku/new-product.png" });
@@ -625,12 +625,12 @@ try {
 
   await expandProductCategory();
   await page.getByRole("button", { name: "Edit details", exact: true }).first().click();
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), product.sku);
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), product.sku);
   await dialog().getByLabel("Category", { exact: true }).selectOption("Staples");
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), product.sku);
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), product.sku);
   await dialog().getByLabel("Category", { exact: true }).selectOption("__new__");
   await dialog().getByLabel("New category", { exact: true }).fill("Electronics");
-  assert.equal(await dialog().getByLabel("SKU", { exact: true }).inputValue(), product.sku);
+  assert.equal(await dialog().getByLabel("Product code (SKU)", { exact: true }).inputValue(), product.sku);
   await dialog().getByRole("button", { name: "Cancel", exact: true }).click();
   await dialog().waitFor({ state: "hidden" });
   assert.equal(createRequests.length, 0, "SKU previews do not save catalog products");
@@ -675,10 +675,10 @@ try {
 
   await openDelivery(5);
   loseResponse = true;
-  await failed("Add to inventory");
+  await failed("Save delivery");
   fixtureNow = new Date("2026-10-15T16:01:00Z");
   await page.clock.setFixedTime(fixtureNow);
-  await save("Add to inventory");
+  await save("Save delivery");
   await dialog().waitFor({ state: "hidden" });
   assert.equal(requests[4].key, requests[5].key);
   assert.equal(requests[4].input.movementDate, "2026-10-15");
@@ -688,9 +688,9 @@ try {
 
   await openDelivery(1);
   loseResponse = true;
-  await failed("Add to inventory");
+  await failed("Save delivery");
   await dialog().getByLabel("Quantity received").fill("2");
-  await save("Add to inventory");
+  await save("Save delivery");
   await dialog().waitFor({ state: "hidden" });
   assert.notEqual(requests[6].key, requests[7].key);
   assert.notEqual(requests[5].key, requests[6].key);
@@ -787,7 +787,7 @@ try {
     await setCatalogStock(20);
     await openDelivery(10);
     loseResponse = true;
-    await failed("Add to inventory");
+    await failed("Save delivery");
     const originalRequest = requests.at(-1);
     const originalResult = saved.get(originalRequest.key).data;
     assert.equal(stock, 30);
@@ -798,7 +798,7 @@ try {
     assert.equal((await snapshot()).stock, refreshBeforeRetry ? 25 : 20);
     failProductRead = readFails;
     const readsBeforeRetry = productReads;
-    await save("Add to inventory");
+    await save("Save delivery");
     await dialog().waitFor({ state: "hidden" });
     assert.equal(requests.at(-1).key, originalRequest.key);
     assert.deepEqual(requests.at(-1).input, originalRequest.input);
@@ -817,21 +817,21 @@ try {
 
   failProductRead = false;
   await setCatalogStock(5);
-  await page.getByRole("tab", { name: "Stock movements", exact: true }).click();
-  await page.getByRole("button", { name: "Write off stock", exact: true }).click();
-  await dialog().getByLabel("Quantity to write off").fill("5");
-  await dialog().getByLabel("Reason for write-off").fill("Synthetic damaged stock");
+  await page.getByRole("tab", { name: "Stock changes", exact: true }).click();
+  await page.getByRole("button", { name: "Remove damaged or lost stock", exact: true }).click();
+  await dialog().getByLabel("Quantity to remove").fill("5");
+  await dialog().getByLabel("Reason for removing stock").fill("Synthetic damaged stock");
   loseResponse = true;
-  await failed("Save write-off");
+  await failed("Save stock removal");
   const originalWriteOff = requests.at(-1);
   const writeOffResult = saved.get(originalWriteOff.key).data;
   assert.equal(stock, 0);
   await refreshMovements();
   assert.equal((await snapshot()).stock, 0);
-  assert.equal(await dialog().getByLabel("Quantity to write off").getAttribute("max"), null);
+  assert.equal(await dialog().getByLabel("Quantity to remove").getAttribute("max"), null);
   assert.equal(
     await dialog()
-      .getByLabel("Quantity to write off")
+      .getByLabel("Quantity to remove")
       .evaluate((input) => input.validity.rangeOverflow),
     false,
   );
@@ -846,7 +846,7 @@ try {
       .count(),
     0,
   );
-  await save("Save write-off");
+  await save("Save stock removal");
   await dialog().waitFor({ state: "hidden" });
   assert.equal(requests.at(-1).key, originalWriteOff.key);
   assert.deepEqual(requests.at(-1).input, originalWriteOff.input);
@@ -859,21 +859,21 @@ try {
   );
 
   await setCatalogStock(5);
-  await page.getByRole("tab", { name: "Stock movements", exact: true }).click();
-  await page.getByRole("button", { name: "Write off stock", exact: true }).click();
-  await dialog().getByLabel("Quantity to write off").fill("5");
-  await dialog().getByLabel("Reason for write-off").fill("Synthetic original reason");
+  await page.getByRole("tab", { name: "Stock changes", exact: true }).click();
+  await page.getByRole("button", { name: "Remove damaged or lost stock", exact: true }).click();
+  await dialog().getByLabel("Quantity to remove").fill("5");
+  await dialog().getByLabel("Reason for removing stock").fill("Synthetic original reason");
   loseResponse = true;
-  await failed("Save write-off");
+  await failed("Save stock removal");
   const beforeWriteOffEdit = requests.at(-1);
   await refreshMovements();
   const beforeBlockedEditCount = requests.length;
-  await dialog().getByLabel("Reason for write-off").fill("Synthetic revised reason");
-  assert.equal(await dialog().getByLabel("Quantity to write off").getAttribute("max"), "0");
-  await save("Save write-off");
+  await dialog().getByLabel("Reason for removing stock").fill("Synthetic revised reason");
+  assert.equal(await dialog().getByLabel("Quantity to remove").getAttribute("max"), "0");
+  await save("Save stock removal");
   assert.equal(
     await dialog()
-      .getByLabel("Quantity to write off")
+      .getByLabel("Quantity to remove")
       .evaluate((input) => input.validity.rangeOverflow),
     true,
   );
@@ -884,9 +884,9 @@ try {
   );
   // A later delivery supplies stock for this changed, intentional new movement.
   await setCatalogStock(3);
-  await dialog().getByLabel("Quantity to write off").fill("2");
-  assert.equal(await dialog().getByLabel("Quantity to write off").getAttribute("max"), "3");
-  await save("Save write-off");
+  await dialog().getByLabel("Quantity to remove").fill("2");
+  assert.equal(await dialog().getByLabel("Quantity to remove").getAttribute("max"), "3");
+  await save("Save stock removal");
   await dialog().waitFor({ state: "hidden" });
   assert.notEqual(requests.at(-1).key, beforeWriteOffEdit.key);
   assert.equal(requests.at(-1).input.quantityDelta, "-2");
@@ -909,16 +909,16 @@ try {
   for (const movementType of ["return", "write_off"]) {
     const isWriteOff = movementType === "write_off";
     const quantity = isWriteOff ? 3 : 2;
-    const saveLabel = isWriteOff ? "Save write-off" : "Save return";
+    const saveLabel = isWriteOff ? "Save stock removal" : "Save return";
     await page
-      .getByRole("button", { name: isWriteOff ? "Write off stock" : "Record return", exact: true })
+      .getByRole("button", { name: isWriteOff ? "Remove damaged or lost stock" : "Record return", exact: true })
       .click();
     await dialog()
-      .getByLabel(isWriteOff ? "Quantity to write off" : "Quantity returned")
+      .getByLabel(isWriteOff ? "Quantity to remove" : "Quantity returned")
       .fill(String(quantity));
     if (isWriteOff)
-      await dialog().getByLabel("Reason for write-off").fill("Synthetic backdated write-off");
-    const movementDate = dialog().getByLabel("Movement date", { exact: true });
+      await dialog().getByLabel("Reason for removing stock").fill("Synthetic backdated write-off");
+    const movementDate = dialog().getByLabel("Date of stock change", { exact: true });
     assert.equal(await movementDate.inputValue(), "2026-10-16");
     assert.equal(await movementDate.getAttribute("max"), "2026-10-16");
     assert.equal(await movementDate.evaluate((input) => input.checkValidity()), true);
@@ -1007,27 +1007,27 @@ try {
   );
 
   await setCatalogStock(5);
-  await page.getByRole("tab", { name: "Stock movements", exact: true }).click();
-  await page.getByRole("button", { name: "Write off stock", exact: true }).click();
-  await dialog().getByLabel("Quantity to write off").fill("5");
-  await dialog().getByLabel("Reason for write-off").fill("Synthetic timezone retry");
-  assert.equal(await dialog().getByLabel("Movement date").inputValue(), "2026-10-16");
+  await page.getByRole("tab", { name: "Stock changes", exact: true }).click();
+  await page.getByRole("button", { name: "Remove damaged or lost stock", exact: true }).click();
+  await dialog().getByLabel("Quantity to remove").fill("5");
+  await dialog().getByLabel("Reason for removing stock").fill("Synthetic timezone retry");
+  assert.equal(await dialog().getByLabel("Date of stock change").inputValue(), "2026-10-16");
   loseResponse = true;
-  await failed("Save write-off");
+  await failed("Save stock removal");
   const beforeTimezoneChange = requests.at(-1);
   const timezoneWriteOff = saved.get(beforeTimezoneChange.key).data;
   assert.equal(stock, 0);
   await setTimezone("America/Los_Angeles");
   await refreshMovements();
-  const retryDate = dialog().getByLabel("Movement date");
+  const retryDate = dialog().getByLabel("Date of stock change");
   assert.equal((await snapshot()).stock, 0);
   assert.equal(await retryDate.getAttribute("max"), null);
-  assert.equal(await dialog().getByLabel("Quantity to write off").getAttribute("max"), null);
+  assert.equal(await dialog().getByLabel("Quantity to remove").getAttribute("max"), null);
 
   const beforeEditedFutureRetryCount = requests.length;
-  await dialog().getByLabel("Reason for write-off").fill("Synthetic edited timezone retry");
+  await dialog().getByLabel("Reason for removing stock").fill("Synthetic edited timezone retry");
   assert.equal(await retryDate.getAttribute("max"), "2026-10-15");
-  await save("Save write-off");
+  await save("Save stock removal");
   assert.equal(await retryDate.evaluate((input) => input.validity.rangeOverflow), true);
   await dialog()
     .locator("form")
@@ -1038,9 +1038,9 @@ try {
   assert.match(await dialog().getByRole("alert").innerText(), /future/i);
   assert.equal(requests.length, beforeEditedFutureRetryCount);
 
-  await dialog().getByLabel("Reason for write-off").fill("Synthetic timezone retry");
+  await dialog().getByLabel("Reason for removing stock").fill("Synthetic timezone retry");
   assert.equal(await retryDate.getAttribute("max"), null);
-  await save("Save write-off");
+  await save("Save stock removal");
   await dialog().waitFor({ state: "hidden" });
   assert.equal(requests.at(-1).key, beforeTimezoneChange.key);
   assert.deepEqual(requests.at(-1).input, beforeTimezoneChange.input);
@@ -1122,7 +1122,7 @@ try {
   loseCountResponse = true;
   await failed("Save count correction");
   const beforeCountEdit = countRequests.at(-1);
-  await dialog().getByLabel("Verified on-hand count (piece)", { exact: true }).fill("9");
+  await dialog().getByLabel("Quantity you counted (piece)", { exact: true }).fill("9");
   await save("Save count correction");
   await dialog().waitFor({ state: "hidden" });
   assert.notEqual(countRequests.at(-1).key, beforeCountEdit.key);
@@ -1143,7 +1143,7 @@ try {
     const auditsBefore = openingAudits.length;
     await openProduct(`Synthetic creation retry ${serverCountBefore}`, sku);
     loseProductResponse = true;
-    await failed("Add to catalog");
+    await failed("Add product");
     const originalRequest = createRequests.at(-1);
     const originalResult = savedCreates.get(originalRequest.key);
     assert.equal(Number(originalRequest.input.currentStock), 20);
@@ -1160,7 +1160,7 @@ try {
       refreshBeforeRetry ? 1 : 0,
     );
     const readsBeforeRetry = productReads;
-    await save("Add to catalog");
+    await save("Add product");
     await dialog().waitFor({ state: "hidden" });
     assert.equal(createRequests.at(-1).key, originalRequest.key);
     assert.deepEqual(createRequests.at(-1).input, originalRequest.input);
@@ -1181,11 +1181,11 @@ try {
 
   await openProduct("Synthetic edited creation original");
   loseProductResponse = true;
-  await failed("Add to catalog");
+  await failed("Add product");
   const beforeProductEdit = createRequests.at(-1);
   const firstEditedResult = savedCreates.get(beforeProductEdit.key);
   await dialog().getByLabel("Name", { exact: true }).fill("Synthetic edited creation changed");
-  await save("Add to catalog");
+  await save("Add product");
   await dialog().waitFor({ state: "hidden" });
   const afterProductEdit = createRequests.at(-1);
   assert.notEqual(afterProductEdit.key, beforeProductEdit.key);
@@ -1200,7 +1200,7 @@ try {
 
   await openProduct("Synthetic acknowledged creation with failed read");
   failProductRead = true;
-  await save("Add to catalog");
+  await save("Add product");
   await dialog().waitFor({ state: "hidden" });
   const acknowledgedCreation = createRequests.at(-1);
   const acknowledgedResult = savedCreates.get(acknowledgedCreation.key);
@@ -1213,7 +1213,7 @@ try {
   await refreshMovements();
   assert.equal((await productSnapshot(acknowledgedResult.data.id)).length, 1);
   await openProduct("Synthetic intentional creation after success");
-  await save("Add to catalog");
+  await save("Add product");
   await dialog().waitFor({ state: "hidden" });
   const intentionalCreation = createRequests.at(-1);
   assert.notEqual(intentionalCreation.key, acknowledgedCreation.key);
@@ -1352,13 +1352,13 @@ try {
   await setCatalogStock(20);
   await openBaseDelivery(10);
   loseResponse = true;
-  await failed("Add to inventory");
+  await failed("Save delivery");
   const inactiveReceipt = requests.at(-1);
   const inactiveReceiptResult = saved.get(inactiveReceipt.key).data;
   await setProductActive(product.id, false);
   await refreshMovements();
   assert.equal(await dialog().getByLabel("Quantity received").inputValue(), "10");
-  await save("Add to inventory");
+  await save("Save delivery");
   await dialog().waitFor({ state: "hidden" });
   assert.equal(requests.at(-1).key, inactiveReceipt.key);
   assert.deepEqual(requests.at(-1).input, inactiveReceipt.input);
@@ -1373,7 +1373,7 @@ try {
   restockAdvice = true;
   forecastRevision++;
   await page.getByRole("link", { name: "Restock", exact: true }).click();
-  await page.getByRole("heading", { name: "Restocking recommendations", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Restock suggestions", exact: true }).waitFor();
   await page.getByRole("button", { name: "Enough stock", exact: true }).click();
   // Earlier midnight checks move the browser beyond this fixture's businessDay.
   // Current-date validation can move its advice into the unavailable group;
@@ -1386,7 +1386,7 @@ try {
   await restockCard.getByRole("button", { name: "Record delivery", exact: true }).click();
   await dialog().getByLabel("Quantity received").fill("10");
   loseResponse = true;
-  await failed("Add to inventory");
+  await failed("Save delivery");
   const disappearedReceipt = requests.at(-1);
   const disappearedReceiptResult = saved.get(disappearedReceipt.key).data;
   await setProductActive(product.id, false);
@@ -1401,7 +1401,7 @@ try {
   );
   assert.equal(await restockCard.count(), 0);
   assert.equal(await dialog().getByLabel("Quantity received").inputValue(), "10");
-  await save("Add to inventory");
+  await save("Save delivery");
   await dialog().waitFor({ state: "hidden" });
   assert.equal(requests.at(-1).key, disappearedReceipt.key);
   assert.deepEqual(requests.at(-1).input, disappearedReceipt.input);
@@ -1416,7 +1416,7 @@ try {
     await setProductActive(product.id, true);
     await setCatalogStock(movementType === "write_off" ? 5 : 10);
     await openBaseMovement(movementType, movementType === "write_off" ? 5 : 2);
-    const button = movementType === "write_off" ? "Save write-off" : "Save return";
+    const button = movementType === "write_off" ? "Save stock removal" : "Save return";
     loseResponse = true;
     await failed(button);
     const inactiveMovement = requests.at(-1);
@@ -1429,7 +1429,7 @@ try {
     );
     if (movementType === "write_off") {
       assert.equal((await snapshot()).stock, 0);
-      assert.equal(await dialog().getByLabel("Quantity to write off").getAttribute("max"), null);
+      assert.equal(await dialog().getByLabel("Quantity to remove").getAttribute("max"), null);
     }
     await save(button);
     await dialog().waitFor({ state: "hidden" });
@@ -1509,7 +1509,7 @@ try {
   await setCatalogStock(20);
   await openBaseDelivery(4);
   loseBeforeCommit = true;
-  await failed("Add to inventory");
+  await failed("Save delivery");
   const unsavedReceipt = requests.at(-1);
   assert.equal(saved.has(unsavedReceipt.key), false);
   await setProductActive(product.id, false);
@@ -1517,7 +1517,7 @@ try {
     (response) =>
       response.request().method() === "POST" && response.url().endsWith("/inventory-movements"),
   );
-  await save("Add to inventory");
+  await save("Save delivery");
   assert.equal((await inactiveReceiptRejection).status(), 409);
   await page
     .getByText("Synthetic backend rejected an inactive product.", { exact: true })
@@ -1527,7 +1527,7 @@ try {
   assert.deepEqual(requests.at(-1).input, unsavedReceipt.input);
   assert.equal(stock, 20);
   await setProductActive(product.id, true);
-  await save("Add to inventory");
+  await save("Save delivery");
   await dialog().waitFor({ state: "hidden" });
   assert.equal(requests.at(-1).key, unsavedReceipt.key);
   assert.equal(stock, 24);

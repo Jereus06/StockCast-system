@@ -8,19 +8,19 @@ export function receiptPricing(qty: number, purchaseUnitCost?: number | null) {
     Number(qty.toFixed(3)) !== qty ||
     !Number.isSafeInteger(Math.round(qty * 1000))
   )
-    throw new Error("Delivery quantity must be positive with at most three decimal places.");
+    throw new Error("Enter a delivery quantity greater than zero with up to three decimal places.");
   if (purchaseUnitCost == null) return { purchaseUnitCost: null, purchaseAmount: null };
   if (
     !Number.isFinite(purchaseUnitCost) ||
     purchaseUnitCost < 0 ||
     Number(purchaseUnitCost.toFixed(4)) !== purchaseUnitCost
   )
-    throw new Error("Purchase cost must be nonnegative with at most four decimal places.");
+    throw new Error("Enter a purchase cost of zero or more with up to four decimal places.");
   if (!Number.isSafeInteger(Math.round(purchaseUnitCost * 10000)))
-    throw new Error("Purchase cost is too large to save exactly.");
+    throw new Error("This purchase cost is too large to save without rounding. Check the amount.");
   const scaled = BigInt(Math.round(qty * 1000)) * BigInt(Math.round(purchaseUnitCost * 10000));
   if (scaled > BigInt(Number.MAX_SAFE_INTEGER))
-    throw new Error("Delivery cost is too large to save exactly; it has not been rounded.");
+    throw new Error("This delivery cost is too large to save without rounding. Check the quantity and cost.");
   return { purchaseUnitCost, purchaseAmount: Number(scaled) / 1e7 };
 }
 

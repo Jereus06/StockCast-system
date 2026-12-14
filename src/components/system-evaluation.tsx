@@ -51,8 +51,8 @@ export function SystemEvaluation() {
         <CardHeader>
           <CardTitle>Maintainability review</CardTitle>
           <CardDescription>
-            Maintainability is assessed separately through code, documentation, and change reviews.
-            It is not included in client scores.
+            The team checks how easy the system is to fix and update by reviewing the code,
+            instructions, and changes. This separate review is not part of the store users' scores.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -81,7 +81,7 @@ export function ClientSurveyForm({
       return {
         draft: emptyClientSurveyDraft(),
         error:
-          "Browser storage is unavailable. Answers can stay on this page, but drafts cannot be restored.",
+          "This browser cannot save a draft. Your answers stay on this page, but may be lost if you close or reload it.",
       };
     }
   });
@@ -301,7 +301,7 @@ export function ClientSurveyForm({
           </p>
           {draft.lockedForRetry && !ownSubmission && (
             <p className="text-sm text-muted">
-              Your submission is awaiting confirmation. Retry or refresh to check its status.
+              We could not confirm whether your answers were saved. Try submitting again, or refresh submitted feedback to check.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -350,7 +350,7 @@ export function ClientSurveyForm({
       {mode === "api" && (
         <Card>
           <CardHeader>
-            <CardTitle>{owner ? "Store submitted feedback" : "Your submitted feedback"}</CardTitle>
+            <CardTitle>{owner ? "Feedback submitted for your store" : "Your submitted feedback"}</CardTitle>
             <CardDescription>Submitted responses and average ratings.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -368,7 +368,7 @@ export function ClientSurveyForm({
                   href={api.surveyExportUrl(session!.businessId)}
                   download
                 >
-                  Download submitted CSV
+                  Download feedback (CSV)
                 </a>
               )}
             </div>
@@ -391,7 +391,7 @@ export function ClientSurveyForm({
               <>
                 <p className="text-sm text-muted">
                   {summary.scope === "business"
-                    ? "All submitted participants in this store"
+                    ? "Answers from everyone who submitted feedback for this store"
                     : "Your submission only"}
                   .{" "}
                   {summary.submissionDataOrigins.demo > 0
@@ -412,14 +412,14 @@ export function ClientSurveyForm({
                   ))}
                 <details className="rounded-lg border border-border p-3">
                   <summary className="cursor-pointer text-sm font-medium">
-                    Item counts and response frequencies
+                    Answer counts for each question
                   </summary>
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr>
-                          <th className="p-2">Item</th>
-                          <th className="p-2">Mean / 5</th>
+                          <th className="p-2">Question</th>
+                          <th className="p-2">Average / 5</th>
                           <th className="p-2">Rated</th>
                           <th className="p-2">1 / 2 / 3 / 4 / 5 counts</th>
                           <th className="p-2">Unanswered</th>
@@ -488,17 +488,17 @@ function StatisticsTable({
     <div className="grid gap-2">
       <p className="text-sm">
         {statistics.participantCount} participants · {statistics.validResponseCount} rated answers ·
-        Weighted mean{" "}
+        Average rating{" "}
         {statistics.overallWeightedMean == null ? "—" : num(statistics.overallWeightedMean, 2)} / 5
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
             <tr>
-              <th className="p-2">Characteristic</th>
-              <th className="p-2">Mean / 5</th>
+              <th className="p-2">Area being rated</th>
+              <th className="p-2">Average / 5</th>
               <th className="p-2">Rated answers</th>
-              <th className="p-2">Contributing participants</th>
+              <th className="p-2">People who gave a rating</th>
             </tr>
           </thead>
           <tbody>
@@ -527,7 +527,7 @@ function ArchivedBrowserRatings({ storageKey }: { storageKey?: string }) {
   const [scores] = useState(() => loadIsoScores(storageKey));
   if (!ISO_ITEMS.some((item) => scores[item.id] > 0)) return null;
   return (
-    <details className="rounded-xl border border-border p-4">
+    <details className="rounded-xl border border-border bg-surface p-4">
       <summary className="cursor-pointer text-sm font-medium">Earlier saved ratings</summary>
       <p className="my-3 text-sm text-muted">
         Earlier ratings saved on this device. They are separate from your current feedback.

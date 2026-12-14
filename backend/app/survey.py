@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import ConfigDict, Field, StrictInt, model_validator
 
 from .auth_routes import origin_guard
 from .config import get_settings
+from .csv_headers import readable_csv_headers
 from .schemas import ApiModel
 from .security import Principal
 
@@ -270,6 +271,7 @@ def create_survey_router(repository_dependency, principal_dependency, csrf_depen
     def export(
         business_id: str, repository=Depends(repository_dependency),
         user: Principal = Depends(principal_dependency),
+        readable: bool = Query(False),
     ):
         business_check(business_id, user)
         if user.role != "owner":
@@ -282,7 +284,8 @@ def create_survey_router(repository_dependency, principal_dependency, csrf_depen
         ]
         output = io.StringIO()
         writer = csv.writer(output, lineterminator="\n")
-        writer.writerow(columns)
+        headings = readable_csv_headers(columns) if readable else columns
+        writer.writerow(headings)
         for row in rows:
             row["submitted_at"] = row["submitted_at"].astimezone(UTC).isoformat().replace("+00:00", "Z")
             writer.writerow([row[column] if row[column] is not None else "" for column in columns])

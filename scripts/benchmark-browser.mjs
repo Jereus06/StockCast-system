@@ -338,7 +338,7 @@ export async function runBrowserBenchmark(options) {
         await page.key("End", { code: "End", windowsVirtualKeyCode: 35 });
         await page.key("Enter", { code: "Enter", windowsVirtualKeyCode: 13 });
       }, "document.querySelector('select[aria-label=\"Filter products by active status\"]')?.value === 'all'");
-      await measure("stock-ledger-navigation", iteration, () => page.click(control("[role=tab]", "Stock movements")), "document.querySelector('input[aria-label=\"Search stock movements\"]') && !document.querySelector('main')?.textContent.includes('Loading stock movements') && !document.querySelector('main [role=alert]')");
+      await measure("stock-ledger-navigation", iteration, () => page.click(control("[role=tab]", "Stock changes")), "document.querySelector('input[aria-label=\"Search stock changes\"]') && !document.querySelector('main')?.textContent.includes('Loading stock changes') && !document.querySelector('main [role=alert]')");
       await measure("account-tab-and-member-load", iteration, () => page.click(control("[role=tab]", options.role === "owner" ? "Account & settings" : "Account")), options.role === "owner" ? staffReady : "document.querySelector('#account-current-password') && !document.querySelector('#invite-staff-email')");
       if (options.role === "owner")
         await measure("staff-list-refresh", iteration, () => page.click(control("button", "Refresh staff list")), staffReady);

@@ -155,7 +155,7 @@ export function LowStockPanel() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               aria-label="Search low-stock products"
-              placeholder="Search by name, SKU or category"
+              placeholder="Search by name, product code or category"
               className="rounded-xl pr-11 pl-10 [&::-webkit-search-cancel-button]:appearance-none"
             />
             {search && (
@@ -189,7 +189,7 @@ export function LowStockPanel() {
                         Product
                       </th>
                       <th scope="col" className="px-3 py-3 font-medium">
-                        SKU
+                        Product code (SKU)
                       </th>
                       <th
                         scope="col"
@@ -201,7 +201,7 @@ export function LowStockPanel() {
                         Unit
                       </th>
                       <th scope="col" className="px-5 py-3 text-center font-medium">
-                        Threshold
+                        Stock alert level
                       </th>
                       <th scope="col" className="px-3 py-3 font-medium">
                         Status
@@ -295,7 +295,7 @@ export function LowStockPanel() {
                 ? "Add or activate products in Inventory to monitor their stock."
                 : alerts.length
                   ? "Try another search or show all alerts to see the affected products."
-                  : "Every active product is above its stock threshold."}
+                  : "Every active product has more stock than its current alert level."}
             </p>
             {alerts.length > 0 && (
               <Button
@@ -317,7 +317,7 @@ export function LowStockPanel() {
             role="status"
             className="border-t border-border px-5 py-4 text-xs text-warning sm:px-6"
           >
-            Forecast estimates could not be refreshed. Stock alerts use the available thresholds
+            Forecast estimates could not be refreshed. Stock alerts use the available stock alert levels
             shown above.
           </p>
         )}

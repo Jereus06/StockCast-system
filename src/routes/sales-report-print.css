@@ -1,0 +1,109 @@
+.report-print-only {
+  display: none;
+}
+
+@media print {
+  body[data-sales-report="true"] {
+    background: white !important;
+    color: black !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body[data-sales-report="true"] .app-sidebar,
+  body[data-sales-report="true"] .app-header,
+  body[data-sales-report="true"] .app-mobile-nav,
+  body[data-sales-report="true"] .app-toaster,
+  body[data-sales-report="true"] [data-sonner-toaster],
+  body[data-sales-report="true"] .report-screen-only {
+    display: none !important;
+  }
+
+  body[data-sales-report="true"] .app-shell,
+  body[data-sales-report="true"] .app-shell-grid,
+  body[data-sales-report="true"] .app-shell-content,
+  body[data-sales-report="true"] .app-main {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  body[data-sales-report="true"] .sales-report {
+    display: block;
+    max-width: none;
+    width: 100%;
+    color: black;
+    animation: none !important;
+    transform: none !important;
+  }
+
+  body[data-sales-report="true"] .sales-report > * {
+    margin-bottom: 16px;
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  body[data-sales-report="true"] .sales-report .report-print-only {
+    display: block !important;
+  }
+
+  body[data-sales-report="true"] .sales-report .record-scroll,
+  body[data-sales-report="true"] .sales-report [data-page-scroll] {
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0;
+  }
+
+  body[data-sales-report="true"] .sales-report table {
+    min-width: 0 !important;
+    width: 100% !important;
+    table-layout: fixed;
+    font-size: 10px;
+  }
+
+  body[data-sales-report="true"] .sales-report th,
+  body[data-sales-report="true"] .sales-report td {
+    padding: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-sales-report="true"] .sales-report thead {
+    display: table-header-group;
+    position: static;
+  }
+
+  body[data-sales-report="true"] .sales-report tr,
+  body[data-sales-report="true"] .report-chart {
+    break-inside: avoid;
+  }
+
+  body[data-sales-report="true"] .sales-report .report-title {
+    color: black !important;
+    background: white !important;
+    border: 1px solid #aaa;
+  }
+
+  body[data-sales-report="true"] .sales-report .report-title * {
+    color: black !important;
+  }
+
+  body[data-sales-report="true"] .sales-report [data-slot="card"] {
+    box-shadow: none;
+    background: white !important;
+  }
+
+  body[data-sales-report="true"] .sales-report .recharts-responsive-container {
+    min-width: 0;
+  }
+
+  body[data-sales-report="true"] .sales-report .recharts-wrapper,
+  body[data-sales-report="true"] .sales-report .recharts-surface {
+    max-width: 100%;
+  }
+
+  body[data-sales-report="true"] .sales-report .recharts-surface {
+    height: auto;
+  }
+}

@@ -157,7 +157,7 @@ function NotificationInbox() {
             <ShoppingBag className="size-4" aria-hidden="true" /> Sales recorded
           </h3>
           <p className="mb-3 text-xs text-muted">
-            Up to 100 recent notices for this open session. Imported history is excluded.
+            Up to 100 recent sale notices while this page is open. Sales added by CSV import do not appear here.
           </p>
           {sales.length ? (
             <PaginatedList items={sales} pageSize={5} itemLabel="sale notifications">
@@ -221,12 +221,12 @@ function NotificationInbox() {
                         className={`mt-1 ${alert.status === "stockout" ? "text-danger" : "text-warning"}`}
                       >
                         {alert.status === "stockout" ? "Out of stock" : "Low stock"} ·{" "}
-                        {quantity(alert.product.currentStock)} {alert.product.unit} on hand
+                        {quantity(alert.product.currentStock)} {alert.product.unit} in stock
                       </p>
                       <p className="mt-1 text-xs text-muted">
                         {alert.thresholdSource === "reorder_point"
-                          ? "Reorder threshold"
-                          : "Minimum stock"}
+                          ? "Stock level for ordering more"
+                          : "Minimum stock to keep"}
                         : {quantity(alert.threshold)} {alert.product.unit}
                       </p>
                     </li>

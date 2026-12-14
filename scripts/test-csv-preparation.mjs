@@ -337,7 +337,7 @@ test("unsupported headers and malformed records retain useful diagnostics", asyn
   const unsupportedHeaderOnly = await prepareCsv(request("Date,SKU,Quantity,Unsupported"));
   assert.match(unsupportedHeaderOnly.summary.error, /Unsupported column/);
   const malformed = await prepareCsv(request(`${header}\n2026-09-01,"unclosed,2,key`));
-  assert.match(malformed.summary.error, /CSV record 2 \(line 2\): Unclosed quoted field/);
+  assert.match(malformed.summary.error, /CSV record 2 \(line 2\): A quoted value has no closing quotation mark/);
   assert.equal(malformed.data, null);
   const empty = await prepareCsv(request(header));
   assert.match(empty.summary.error, /no data records/);
@@ -397,7 +397,7 @@ test("unsupported binary, legacy bytes, and UTF-32 exports give clear file error
   ]) {
     const file = new File([new Uint8Array(bytes)], "unsupported.csv");
     const result = await prepareCsv(request("", { source: { type: "file", file } }));
-    assert.match(result.summary.error, /UTF-8 CSV/);
+    assert.match(result.summary.error, /CSV UTF-8/);
     assert.equal(result.data, null);
   }
 });

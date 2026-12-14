@@ -228,8 +228,8 @@ async function bounded(promise, label) {
     clearTimeout(timer);
   }
 }
-const maWindow = (page) => page.getByLabel("Moving Average window (days)", { exact: true });
-const coverDays = (page) => page.getByLabel("Cover days after delivery", { exact: true });
+const maWindow = (page) => page.getByLabel("Days used for the Moving Average", { exact: true });
+const coverDays = (page) => page.getByLabel("Days stock should last after delivery", { exact: true });
 const field = (page, label) =>
   page.getByText(label, { exact: true }).locator("..").locator("input");
 async function state(page) {
@@ -466,7 +466,7 @@ try {
   });
   const a = await newClient("A");
   const b = await newClient("B");
-  await a.page.getByRole("tab", { name: "Sales ledger", exact: true }).click();
+  await a.page.getByRole("tab", { name: "Sales history", exact: true }).click();
   await a.page.getByText("No sales recorded yet.", { exact: true }).waitFor();
   await b.page.evaluate(
     (id) =>
@@ -739,7 +739,7 @@ try {
   );
 
   await openSettings(a);
-  const horizon = () => a.page.getByLabel("Forecast horizon", { exact: true });
+  const horizon = () => a.page.getByLabel("Days ahead to predict", { exact: true });
   const saveButton = () => a.page.getByRole("button", { name: "Save settings", exact: true });
   const refreshWritesBefore = report.requests.filter(
     (entry) => entry.method === "POST" && entry.path.endsWith("/forecast-refresh"),

@@ -60,7 +60,7 @@ export function IntervalEvidence({
           <div>
             <dt className="text-muted">Range checked on</dt>
             <dd>
-              {count === undefined ? "Not available" : `${num(count)} sales records`}
+              {count === undefined ? "Not available" : `${num(count)} days`}
               {!interval.available && knownProtocol && count !== undefined && count < 10
                 ? " (at least 10 required)"
                 : ""}
@@ -75,7 +75,7 @@ export function IntervalEvidence({
             </dd>
           </div>
           <div>
-            <dt className="text-muted">Target coverage</dt>
+            <dt className="text-muted">Share of days the range aims to cover</dt>
             <dd>
               {validNominal
                 ? `${num(interval.nominalCoverage! * 100)}% target`
@@ -83,22 +83,22 @@ export function IntervalEvidence({
             </dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-muted">Past test coverage</dt>
+            <dt className="text-muted">Tested days with sales inside the range</dt>
             <dd>
               {validCoverage
-                ? `${num(coverage! * 100, 1)}% of actual sales inside the bounds`
+                ? `${num(coverage! * 100, 1)}% of tested days had sales inside the range`
                 : "Not available"}
               {testCount === undefined
-                ? "; record count unavailable"
-                : `; ${num(testCount)} tested sales records`}
+                ? "; number of tested days unavailable"
+                : `; ${num(testCount)} tested days`}
             </dd>
           </div>
         </dl>
       )}
       <p className="mt-2 text-xs text-muted">
         {knownProtocol
-          ? "Future sales may fall outside this range. Sales during stockouts may understate demand."
-          : "Range accuracy could not be verified. Sales during stockouts may understate demand."}
+          ? "Future sales may fall outside this range. When a product runs out, recorded sales may be lower than what customers wanted to buy."
+          : "The range has not been confirmed as accurate. When a product runs out, recorded sales may be lower than what customers wanted to buy."}
       </p>
     </div>
   );

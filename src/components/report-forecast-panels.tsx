@@ -1,4 +1,4 @@
-import { PaginatedList } from "@/components/paginated-list";
+import { ReportList } from "@/components/report-list";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,7 @@ type Props = {
   to: string;
   model: ReportModel;
   onModelChange: (model: ReportModel) => void;
+  browserDemo?: boolean;
 };
 
 export function ReportForecastPanels({
@@ -29,6 +30,7 @@ export function ReportForecastPanels({
   to,
   model,
   onModelChange,
+  browserDemo = false,
 }: Props) {
   const [search, setSearch] = useState("");
   const comparison = compareSalesForecast(products, result, from, to, model);
@@ -49,12 +51,13 @@ export function ReportForecastPanels({
     <>
       <Card className="min-w-0">
         <CardHeader>
-          <CardTitle>Actual versus forecast</CardTitle>
+          <CardTitle>Recorded sales compared with past estimates</CardTitle>
           <CardDescription>
             See how past estimates compared with recorded sales in your selected dates. Only
             products and days with both values are included. Different units are shown separately.
           </CardDescription>
-          <details className="rounded-xl border border-border p-3 text-sm">
+          <p className="text-xs text-muted">Comparison dates: {from} to {to}.</p>
+          <details className="report-screen-only rounded-xl border border-border p-3 text-sm">
             <summary className="cursor-pointer font-medium text-primary">
               Choose a forecasting method
             </summary>
@@ -66,18 +69,26 @@ export function ReportForecastPanels({
                 onChange={(event) => onModelChange(event.target.value as ReportModel)}
               >
                 <option value="operating">Recommended method for each product</option>
-                <option value="ma">Moving Average</option>
-                <option value="xgb">XGBoost</option>
-                <option value="ensemble">Ensemble</option>
+                <option value="ma">Moving Average — recent sales average</option>
+                <option value="xgb">
+                  {browserDemo ? "Demo model — learns sales patterns" : "XGBoost — learns sales patterns"}
+                </option>
+                <option value="ensemble">Combined methods (Ensemble)</option>
               </Select>
               <p className="text-xs text-muted">
-                Applies to this comparison and Estimated revenue below.
+                Applies to this comparison and Estimated sales amount below.
               </p>
             </div>
           </details>
           <p className="text-xs text-muted">
-            Method: {model === "operating" ? "Recommended for each product" : modelLabel(model)}
+            Method: {model === "operating" ? "Recommended for each product"
+              : browserDemo && model === "xgb" ? "Demo model" : modelLabel(model)}
           </p>
+          {browserDemo && (
+            <p className="text-xs text-muted">
+              This browser demo uses sample forecasting code. It has not been verified as XGBoost.
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           {!comparison.length ? (
@@ -86,7 +97,7 @@ export function ReportForecastPanels({
               forecast must have been tested against sales from the same days.
             </p>
           ) : (
-            <PaginatedList
+            <ReportList
               items={comparison}
               resetKey={JSON.stringify([from, to, model])}
               itemLabel="units"
@@ -94,7 +105,7 @@ export function ReportForecastPanels({
               {(pageItems) => (
                 <div className="record-scroll" tabIndex={0}>
                   <table
-                    aria-label="Actual versus forecast"
+                    aria-label="Recorded sales compared with past estimates"
                     className="w-full min-w-[48rem] text-left text-sm"
                   >
                     <thead className="text-xs tracking-wide text-muted uppercase">
@@ -106,10 +117,10 @@ export function ReportForecastPanels({
                           Actually sold
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Forecast quantity
+                          Estimated quantity
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Average error
+                          Average difference
                         </th>
                       </tr>
                     </thead>
@@ -132,14 +143,14 @@ export function ReportForecastPanels({
                   </table>
                 </div>
               )}
-            </PaginatedList>
+            </ReportList>
           )}
         </CardContent>
       </Card>
 
-      <Card className="min-w-0" role="region" aria-label="Estimated revenue">
+      <Card className="min-w-0" role="region" aria-label="Estimated sales amount">
         <CardHeader>
-          <CardTitle>Estimated revenue</CardTitle>
+          <CardTitle>Estimated sales amount</CardTitle>
           <CardDescription>
             Expected sales value for each product’s forecast dates, using its current selling price.
             Prices are assumed to stay the same. This is an estimate, not profit or guaranteed
@@ -150,7 +161,10 @@ export function ReportForecastPanels({
             future estimates. Totals cover the remaining forecast dates shown, using expected
             quantity multiplied by the price used.
           </p>
-          <div className="grid gap-1.5 pt-2">
+          {search.trim() && (
+            <p className="text-xs text-muted">Product search for these estimates: {search.trim()}.</p>
+          )}
+          <div className="report-screen-only grid gap-1.5 pt-2">
             <Label htmlFor="estimated-revenue-search">Find a product</Label>
             <div className="relative">
               <Search
@@ -160,7 +174,7 @@ export function ReportForecastPanels({
               <Input
                 id="estimated-revenue-search"
                 type="search"
-                placeholder="Search name, SKU, brand, model, or size"
+                placeholder="Search name, product code, brand, model, or size"
                 className="pl-9"
                 value={search}
                 onChange={(event) => {
@@ -173,15 +187,15 @@ export function ReportForecastPanels({
         <CardContent className="space-y-4">
           {!active.length ? (
             <p className="text-sm text-muted">
-              No active products match your report filters. Choose another product or unit.
+              No active products match your report filters. Choose another category, product, or unit.
             </p>
           ) : !matches.length ? (
             <div className="rounded-xl bg-surface-2 p-4 text-sm">
-              <p>No products match “{search}”. Try a product name, SKU, brand, model, or size.</p>
+              <p>No products match “{search}”. Try a product name, product code, brand, model, or size.</p>
               <Button
                 variant="outline"
                 size="sm"
-                className="mt-3"
+                className="report-screen-only mt-3"
                 onClick={() => {
                   setSearch("");
                 }}
@@ -193,8 +207,9 @@ export function ReportForecastPanels({
             <>
               <p role="status" className="text-xs text-muted">
                 {num(matches.length)} products
+                {search.trim() && ` · Product search: “${search.trim()}”`}
               </p>
-              <PaginatedList
+              <ReportList
                 items={matches}
                 resetKey={JSON.stringify([search, model, products.map((product) => product.id)])}
                 itemLabel="products"
@@ -204,10 +219,10 @@ export function ReportForecastPanels({
                     className="record-scroll"
                     tabIndex={0}
                     role="region"
-                    aria-label="Estimated revenue products"
+                    aria-label="Products with estimated sales amounts"
                   >
                     <table
-                      aria-label="Estimated revenue by product"
+                      aria-label="Estimated sales amount by product"
                       className="w-full min-w-[64rem] text-left text-sm"
                     >
                       <thead className="text-xs tracking-wide text-muted uppercase">
@@ -216,7 +231,7 @@ export function ReportForecastPanels({
                             Product
                           </th>
                           <th scope="col" className="px-4 py-3 font-medium">
-                            Estimated revenue
+                            Estimated sales amount
                           </th>
                           <th scope="col" className="px-4 py-3 font-medium">
                             Expected quantity
@@ -262,7 +277,7 @@ export function ReportForecastPanels({
                                 {missingForecast
                                   ? estimate.expired
                                     ? "Forecast expired"
-                                    : "Unavailable"
+                                    : "Not available"
                                   : `${quantity(estimate.predictedQuantity!)} ${product.unit}`}
                               </td>
                               <td className="px-4 py-3 tabular">
@@ -284,7 +299,7 @@ export function ReportForecastPanels({
                     </table>
                   </div>
                 )}
-              </PaginatedList>
+              </ReportList>
             </>
           )}
         </CardContent>

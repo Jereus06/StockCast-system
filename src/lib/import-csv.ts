@@ -8,7 +8,7 @@ export function csvFileEncoding(buffer: ArrayBuffer): "utf-8" | "utf-16le" | "ut
     (bytes[0] === 0xff && bytes[1] === 0xfe && bytes[2] === 0 && bytes[3] === 0) ||
     (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0xfe && bytes[3] === 0xff)
   )
-    throw new Error("UTF-32 CSV is not supported. Export as UTF-8 CSV or BOM-marked UTF-16 text.");
+    throw new Error("This file uses an unsupported text format (UTF-32). Save it as CSV UTF-8 in your spreadsheet app, then choose the new file.");
   return bytes[0] === 0xff && bytes[1] === 0xfe
     ? "utf-16le"
     : bytes[0] === 0xfe && bytes[1] === 0xff
@@ -24,7 +24,7 @@ export function decodeCsvFile(buffer: ArrayBuffer): string {
     return text;
   } catch {
     throw new Error(
-      "Could not read CSV text. Export as UTF-8 CSV or UTF-16 Unicode text with a BOM.",
+      "The file's text could not be read. Save it as CSV UTF-8 in your spreadsheet app, then choose the new file.",
     );
   }
 }
@@ -216,10 +216,10 @@ export function parseCsvRecords(text: string, selectedDelimiter?: CsvDelimiter):
       recordLine = line;
     } else if (state === "closed") {
       if (char !== " " && char !== "\t")
-        throw error("Unexpected text after a closing quote; separate fields with the delimiter.");
+        throw error("Extra text follows a closing quote. Check that columns are separated correctly, or save the spreadsheet as CSV again.");
     } else if (char === '"') {
       if (field.trim())
-        throw error("A quote inside a field must be escaped inside a quoted field.");
+        throw error("A quotation mark is not written correctly for CSV. Save the spreadsheet as CSV again so quotation marks are handled correctly.");
       field = "";
       state = "quoted";
       content = true;
@@ -228,7 +228,7 @@ export function parseCsvRecords(text: string, selectedDelimiter?: CsvDelimiter):
       if (char.trim()) content = true;
     }
   }
-  if (state === "quoted") throw error("Unclosed quoted field.");
+  if (state === "quoted") throw error("A quoted value has no closing quotation mark. Check the file or save the spreadsheet as CSV again.");
   finishRecord();
   return records;
 }
@@ -328,7 +328,7 @@ export function parseInventoryRecords(records: CsvRecord[]): Omit<Product, "id">
     )
       throw recordError(
         record,
-        "Inventory quantities must be nonnegative and lead time must be a whole number.",
+        "Stock quantities must be zero or greater. Delivery wait (Lead Time) must be a whole number of days.",
       );
     const { sellingPrice } = salePricing(1, value("price") ? Number(value("price")) : null);
     return {
@@ -427,7 +427,7 @@ export function parseSalesRecords(records: CsvRecord[], products: Product[]): Sa
       if (match === null)
         throw recordError(
           record,
-          `Product "${diagnosticValue(productKey)}" matches multiple products. Use an unambiguous exact SKU or product ID.`,
+          `Product "${diagnosticValue(productKey)}" matches more than one product. Use a product code (SKU) or product ID that belongs to only one product.`,
         );
       return match;
     };

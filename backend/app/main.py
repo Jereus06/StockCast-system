@@ -32,6 +32,7 @@ from .schemas import (
 from .security import Principal, token_hash
 from .survey import create_survey_router
 from .product_photos import create_product_photo_router
+from .csv_headers import readable_csv_headers
 
 
 @asynccontextmanager
@@ -140,11 +141,19 @@ def csv_cell(value):
     return value
 
 
-def csv_response(filename: str, columns: list[str], rows) -> Response:
+def csv_response(
+    filename: str,
+    columns: list[str],
+    rows,
+    *,
+    readable: bool = False,
+) -> Response:
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n", quoting=csv.QUOTE_ALL)
-    writer.writerow(columns)
+    headings = readable_csv_headers(columns) if readable else columns
+    writer.writerow(headings)
     for row in rows:
+        # Headings change for readers; stored values still use the original keys.
         writer.writerow([csv_cell(row[column]) for column in columns])
     return Response(
         output.getvalue(),
@@ -417,13 +426,17 @@ def export_sales(
     to_date: date | None = Query(None, alias="toDate"),
     repository: Repository = Depends(repo),
     user: Principal = Depends(principal),
+    readable: bool = Query(False),
 ):
     business_user(business_id, user)
     if from_date and to_date and from_date > to_date:
         raise HTTPException(422, "fromDate must not be after toDate")
     columns = ["id", "sku", "sale_date", "quantity", "selling_price", "sales_amount", "source", "data_origin", "source_record_key"]
     return csv_response(
-        "stockcast-sales.csv", columns, repository.export_sales(business_id, from_date, to_date)
+        "stockcast-sales.csv",
+        columns,
+        repository.export_sales(business_id, from_date, to_date),
+        readable=readable,
     )
 
 
@@ -434,6 +447,7 @@ def export_movements(
     to_date: date | None = Query(None, alias="toDate"),
     repository: Repository = Depends(repo),
     user: Principal = Depends(principal),
+    readable: bool = Query(False),
 ):
     business_user(business_id, user)
     if from_date and to_date and from_date > to_date:
@@ -454,6 +468,7 @@ def export_movements(
         "stockcast-inventory-movements.csv",
         columns,
         repository.export_movements(business_id, from_date, to_date),
+        readable=readable,
     )
 
 
@@ -548,7 +563,10 @@ def delete_data_quality(
 
 @app.get("/api/v1/businesses/{business_id}/exports/data-quality.csv")
 def export_data_quality(
-    business_id: str, repository: Repository = Depends(repo), user: Principal = Depends(principal)
+    business_id: str,
+    repository: Repository = Depends(repo),
+    user: Principal = Depends(principal),
+    readable: bool = Query(False),
 ):
     business_user(business_id, user)
     rows = repository.data_quality_audit(business_id)
@@ -564,7 +582,7 @@ def export_data_quality(
         "changed_at",
         "changed_by",
     ]
-    return csv_response("stockcast-data-quality-audit.csv", columns, rows)
+    return csv_response("stockcast-data-quality-audit.csv", columns, rows, readable=readable)
 
 
 @app.get("/api/v1/businesses/{business_id}/forecast-runs")

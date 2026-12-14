@@ -316,7 +316,7 @@ try {
     });
     await page.click(control("Close import"));
   }
-  await page.click(tab("Sales ledger"));
+  await page.click(tab(phase === "before" ? "Sales ledger" : "Sales history"));
   await measureFile("tiny.csv", "tiny sales selection");
   await measureFile("73100.csv", "73100 sales selection");
   if (phase === "before") {
@@ -335,16 +335,16 @@ try {
         report.samples.at(-1).previewRows <= 50 && report.samples.at(-1).textareaCharacters === 0,
     });
     if (mode === "api-mock") {
-      assert.equal(await page.evaluate(`${control(phase === "before" ? "Import rows" : "Upload CSV")}?.disabled`), false);
+      assert.equal(await page.evaluate(`${control(phase === "before" ? "Import rows" : "Add sales records")}?.disabled`), false);
       report.checks.push({ name: "73100 sales rows within the new limit", passed: true });
       await measureFile("100001.csv", "100001 sales limit selection");
       assert.match(report.samples.at(-1).text, /100,000|100000/);
-      assert.equal(await page.evaluate(`${control(phase === "before" ? "Import rows" : "Upload CSV")}?.disabled`), true);
+      assert.equal(await page.evaluate(`${control(phase === "before" ? "Import rows" : "Add sales records")}?.disabled`), true);
       report.checks.push({ name: "oversize submission prevented", passed: true });
     }
     for (const name of ["bad-header.csv", "huge-header.csv", "bad-date.csv", "invalid-utf8.csv"]) {
       const s = await measureFile(name, name);
-      assert.match(s.text, /CSV record|Could not read|Unsupported/i);
+      assert.match(s.text, /CSV record|Could not read|could not be read|Unsupported/i);
       if (name === "huge-header.csv") {
         assert.ok(
           (await page.evaluate(`document.querySelector('[role=alert]')?.textContent.length`)) <
@@ -355,7 +355,7 @@ try {
     }
     for (const name of ["utf16le.csv", "utf16be.csv", "quoted.csv"]) {
       await measureFile(name, name);
-      assert.equal(await page.evaluate(`${control(phase === "before" ? "Import rows" : "Upload CSV")}?.disabled`), false);
+      assert.equal(await page.evaluate(`${control(phase === "before" ? "Import rows" : "Add sales records")}?.disabled`), false);
     }
     await resetMetrics();
     await selectFile("73100.csv");
@@ -363,9 +363,9 @@ try {
     await page.waitFor(`document.querySelector('[data-csv-state="ready"]')`, "latest selection");
     assert.match(await page.evaluate(`document.querySelector('main').innerText`), /tiny\.csv/);
     report.checks.push({ name: "rapid reselection latest file wins", passed: true });
-    await page.click(control(phase === "before" ? "Import rows" : "Upload CSV"));
+    await page.click(control(phase === "before" ? "Import rows" : "Add sales records"));
     await page.waitFor(
-      `document.body.innerText.includes('Imported 2 sales rows') && document.querySelector('[data-csv-state="idle"]')`,
+      `(document.body.innerText.includes('Imported 2 sales rows') || document.body.innerText.includes('Added 2 sales records')) && document.querySelector('[data-csv-state="idle"]')`,
       "tiny file accepted",
     );
     report.checks.push({ name: "tiny uploaded sales file imported", passed: true });
@@ -382,25 +382,25 @@ try {
     await page.click(control("Paste CSV"));
     await page.type("textarea", salesCsv(2, "paste"));
     await page.waitFor(`document.querySelector('[data-csv-state="ready"]')`, "paste ready");
-    await page.click(control(phase === "before" ? "Import rows" : "Upload CSV"));
+    await page.click(control(phase === "before" ? "Import rows" : "Add sales records"));
     await page.waitFor(
-      `document.body.innerText.includes('Imported 2 sales rows') && document.querySelector('[data-csv-state="idle"]') && document.querySelector('textarea')?.value === ''`,
+      `(document.body.innerText.includes('Imported 2 sales rows') || document.body.innerText.includes('Added 2 sales records')) && document.querySelector('[data-csv-state="idle"]') && document.querySelector('textarea')?.value === ''`,
       "paste import",
     );
     report.checks.push({ name: "manual paste imported", passed: true });
     // The persistent file input switches back from paste mode when a file is selected.
     await measureFile("large.csv", "100000 accepted sales selection");
-    await page.click(control(phase === "before" ? "Import rows" : "Upload CSV"));
+    await page.click(control(phase === "before" ? "Import rows" : "Add sales records"));
     await page.waitFor(
-      `document.body.innerText.includes('Imported 100000 sales rows') || document.body.innerText.includes('Imported 100,000 sales rows')`,
+      `document.body.innerText.includes('Imported 100000 sales rows') || document.body.innerText.includes('Imported 100,000 sales rows') || document.body.innerText.includes('Added 100000 sales records') || document.body.innerText.includes('Added 100,000 sales records')`,
       "all accepted rows imported",
       120_000,
     );
     await selectFile("large.csv");
     await page.waitFor(`document.querySelector('[data-csv-state="ready"]')`, "retry ready");
-    await page.click(control(phase === "before" ? "Import rows" : "Upload CSV"));
+    await page.click(control(phase === "before" ? "Import rows" : "Add sales records"));
     await page.waitFor(
-      `document.body.innerText.includes('already imported rows skipped')`,
+      `(document.body.innerText.includes('already imported rows skipped') || document.body.innerText.includes('records were already saved and were skipped'))`,
       "retry skips duplicates",
       120_000,
     );
@@ -480,7 +480,7 @@ try {
     });
     await page.click(control("Close import"));
     await page.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-    await page.click(tab("Sales ledger"));
+    await page.click(tab(phase === "before" ? "Sales ledger" : "Sales history"));
     assert.equal(
       await page.evaluate(
         `document.querySelectorAll('table[aria-label="Uploaded CSV preview"] tbody tr').length`,

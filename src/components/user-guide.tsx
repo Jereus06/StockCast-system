@@ -67,7 +67,7 @@ export function UserGuide() {
 
   return (
     <section aria-labelledby="user-guide-title">
-      <div className="mb-8 max-w-3xl">
+      <div className="mb-8 rounded-2xl border border-border bg-surface p-5 text-fg sm:p-6">
         <p className="mb-3 flex items-center gap-2 text-xs font-medium tracking-wide text-primary uppercase">
           <BookOpen className="size-4" aria-hidden="true" />
           Everyday help for owners and staff
@@ -75,7 +75,7 @@ export function UserGuide() {
         <h2 id="user-guide-title" className="font-display text-3xl font-medium tracking-tight">
           {guide.title}
         </h2>
-        <div className="mt-5 space-y-3 text-sm text-muted">
+        <div className="mt-5 max-w-3xl space-y-3 text-sm text-muted">
           {guide.introduction.map((block, index) => (
             <GuideBlockView key={index} block={block} />
           ))}
@@ -146,7 +146,10 @@ export function UserGuide() {
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[15rem_1fr]">
-        <nav aria-label="Guide topics" className="hidden lg:sticky lg:top-24 lg:block">
+        <nav
+          aria-label="Guide topics"
+          className="hidden rounded-2xl border border-border bg-surface p-4 lg:sticky lg:top-24 lg:block"
+        >
           <p className="mb-3 text-xs font-medium tracking-wide text-muted uppercase">
             Browse topics
           </p>

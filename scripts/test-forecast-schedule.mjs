@@ -64,7 +64,7 @@ test("persisted queued, running, and completed states report saved output withou
     assert.match(message, /Your previous forecast is shown for now/);
     assert.doesNotMatch(message, /\d+\/\d+|\d+%|next run/i);
   }
-  assert.equal(forecastProgressMessage(saved, staff), "Forecast saved through 2026-10-15");
+  assert.equal(forecastProgressMessage(saved, staff), "The saved forecast ends on 2026-10-15.");
   assert.equal(
     forecastProgressMessage({ ...saved, run: null, latestRun: { status: "queued" } }, staff),
     "Waiting to update forecasts.",
@@ -99,6 +99,6 @@ test("requesting, failed, and business-date transition states keep their existin
   );
   assert.equal(
     forecastProgressMessage(saved, { ...staff, dateChanged: true }),
-    "A new day has started. Waiting for today's recommendations.",
+    "A new day has started. Waiting for today's stock suggestions.",
   );
 });

@@ -218,7 +218,7 @@ function selectedForecastProduct(markup) {
 test("Restock sections start collapsed and reveal the matching products when expanded", () => {
   const closed = renderPage(restockRoute, { restockExpanded: null });
   assert.equal((closed.match(/aria-expanded="false"/g) ?? []).length, 5);
-  assert.doesNotMatch(closed, /Synthetic practice rice|>Record delivery<|>Stock on hand</);
+  assert.doesNotMatch(closed, /Synthetic practice rice|>Record delivery<|>In stock now</);
   const expanded = renderPage(restockRoute);
   assert.equal((expanded.match(/aria-expanded="true"/g) ?? []).length, 5);
   assert.match(expanded, /Enough stock[\s\S]*Synthetic practice rice/);
@@ -251,7 +251,7 @@ test("overview keeps the displayed forecast horizon while a different saved sett
       settings: { forecastHorizon: 90 },
       overallScores: { forecastHorizonDays: 30 },
     });
-    const horizonCard = markup.match(/Forecast horizon<\/p>([\s\S]*?)<\/div>/)?.[1];
+    const horizonCard = markup.match(/Days ahead predicted<\/p>([\s\S]*?)<\/div>/)?.[1];
     assert.ok(horizonCard);
     assert.match(horizonCard, />30 days<\/p>/);
     assert.doesNotMatch(horizonCard, />90 days<\/p>/);
@@ -259,7 +259,7 @@ test("overview keeps the displayed forecast horizon while a different saved sett
     assert.match(
       horizonCard,
       status === "training"
-        ? /Forecast refresh is pending/
+        ? /Waiting for the updated forecast/
         : /Applies to the next forecast refresh/,
     );
   }
@@ -271,7 +271,7 @@ test("overview never labels an unknown or loading forecast with the current save
       settings: { forecastHorizon: 90 },
       overallScores: { forecastHorizonDays },
     });
-    const horizonCard = markup.match(/Forecast horizon<\/p>([\s\S]*?)<\/div>/)?.[1];
+    const horizonCard = markup.match(/Days ahead predicted<\/p>([\s\S]*?)<\/div>/)?.[1];
     assert.match(horizonCard, />Unavailable<\/p>/);
     assert.match(horizonCard, /Saved setting: 90 days/);
     assert.doesNotMatch(horizonCard, />90 days<\/p>/);
@@ -282,7 +282,7 @@ test("overview never labels an unknown or loading forecast with the current save
     settings: { forecastHorizon: 90 },
   });
   assert.match(loading, /Waiting for forecasts/);
-  assert.match(loading, /Saved setting: 90 days.*Forecast refresh is pending/);
+  assert.match(loading, /Saved setting: 90 days.*Waiting for the updated forecast/);
   assert.doesNotMatch(loading, />90 days<\/p>/);
 });
 
@@ -291,8 +291,8 @@ test("overview omits a pending-setting notice after the matching forecast comple
     settings: { forecastHorizon: 90 },
     overallScores: { forecastHorizonDays: 90 },
   });
-  assert.match(markup, /Forecast horizon<\/p>.*>90 days<\/p>/);
-  assert.doesNotMatch(markup, /Saved setting:|Forecast refresh is pending/);
+  assert.match(markup, /Days ahead predicted<\/p>.*>90 days<\/p>/);
+  assert.doesNotMatch(markup, /Saved setting:|Waiting for the updated forecast/);
 });
 
 test("enabled API schedules give staff truthful automatic status while keeping owner-only refresh", () => {
@@ -348,7 +348,7 @@ test("scheduled refresh advice keeps expired staff forecasts unavailable and del
   for (const route of [overviewRoute, restockRoute]) {
     const markup = renderPage(route, options);
     assert.match(markup, /wait for the daily automatic refresh/);
-    assert.doesNotMatch(markup, /ask the owner to refresh|>99<|>Healthy<\/span>/);
+    assert.doesNotMatch(markup, /ask the owner to refresh|>99<|>Enough stock<\/span>/);
   }
   assertDeliveryEnabled(renderPage(restockRoute, options));
 });
@@ -358,9 +358,9 @@ test("an inactive catalog directs staff to the owner and excludes archived produ
   const options = { role: "staff", catalog: [inactive], rows: [] };
   const overview = renderPage(overviewRoute, options);
   const restock = renderPage(restockRoute, options);
-  assert.match(overview, /Ask the owner to add or activate products/);
+  assert.match(overview, /Ask the owner to add products or make existing products active/);
   assert.match(overview, /0 products/);
-  assert.match(restock, /No active products to assess/);
+  assert.match(restock, /No active products yet/);
   assert.doesNotMatch(restock, /<button\b[^>]*>Record delivery<\/button>/);
   assert.doesNotMatch(renderPage(forecastsRoute, options), /Synthetic practice rice/);
 });
@@ -410,18 +410,18 @@ test("unavailable history on overview omits demand evidence and never shows heal
     ],
   });
   assert.match(markup, /1 product needs a current sales estimate/);
-  assert.match(markup, /Current reorder advice is unavailable/);
+  assert.match(markup, /Some products do not have current order suggestions/);
   assert.doesNotMatch(markup, /Demand evidence|Days with missing records:|Days left out:/);
   assert.doesNotMatch(markup, /Healthy cover across|Stock is above reorder points/);
 });
 
 test("overview distinguishes an empty catalog and missing current recommendations", () => {
   const empty = renderPage(overviewRoute, { catalog: [], rows: [] });
-  assert.match(empty, /Add or activate inventory and record sales history/);
-  assert.match(empty, /No active products to assess/);
+  assert.match(empty, /Add products or make existing products active in Inventory, then record sales/);
+  assert.match(empty, /No active products yet/);
   const waiting = renderPage(overviewRoute, { rows: [] });
   assert.match(waiting, /1 product needs a current sales estimate/);
-  assert.match(waiting, /Current reorder advice is unavailable/);
+  assert.match(waiting, /Some products do not have current order suggestions/);
   assert.doesNotMatch(waiting, /Healthy cover across|Stock is above reorder points/);
 });
 
@@ -431,7 +431,7 @@ test("zero usable demand differs from unavailable history on overview", () => {
   });
   assert.match(markup, /No sales are currently expected/);
   assert.match(markup, /How long stock will last cannot be estimated/);
-  assert.doesNotMatch(markup, /Current reorder advice is unavailable/);
+  assert.doesNotMatch(markup, /Some products do not have current order suggestions/);
 });
 
 test("expired overview advice never uses cached positive demand as healthy coverage", () => {
@@ -440,7 +440,7 @@ test("expired overview advice never uses cached positive demand as healthy cover
     rows: [{ ...baseRow, forecastExpired: true, demandAvailable: false }],
   });
   assert.match(markup, /Forecast expired/);
-  assert.match(markup, /Saved predictions have expired/);
+  assert.match(markup, /The saved forecast period has ended/);
   assert.doesNotMatch(markup, /Healthy cover across|Stock is above reorder points/);
 });
 
@@ -459,14 +459,14 @@ test("unavailable restock rows retain delivery entry and suppress numerical sugg
       },
     ],
   });
-  assert.match(markup, /No sales history is ready to use/);
-  assert.match(markup, /Some dates have missing records or could not be used/);
-  assert.match(markup, /Days with missing records: 4.*Days left out: 2/);
+  assert.match(markup, /No order suggestion is available yet/);
+  assert.match(markup, /Check the sales records and refresh forecasts/);
+  assert.doesNotMatch(markup, /Days with missing records:|Days left out:|Calendar history/);
   assertDeliveryEnabled(markup);
   assert.doesNotMatch(markup, />99<|All products have a usable demand estimate/);
 });
 
-test("usable fallback demand shows its reason without labelling demand unavailable", () => {
+test("usable fallback demand shows a brief caution without labelling demand unavailable", () => {
   const markup = renderPage(restockRoute, {
     rows: [
       {
@@ -477,8 +477,8 @@ test("usable fallback demand shows its reason without labelling demand unavailab
       },
     ],
   });
-  assert.match(markup, /Using a basic estimate: More complete sales history is needed/);
-  assert.match(markup, /Days with missing records: 0.*Days left out: 1/);
+  assert.match(markup, /Check recent sales before ordering; this suggestion is less certain/);
+  assert.doesNotMatch(markup, /Days with missing records:|Days left out:|nonzero training days/);
   assert.doesNotMatch(markup, /Sales estimate unavailable:/);
 });
 
@@ -488,15 +488,15 @@ test("zero-demand restock rows do not imply finite stock coverage and retain del
     mode: "browser-demo",
   });
   assert.match(markup, /No sales expected/);
-  assert.match(markup, /We cannot estimate how long this stock may last/);
+  assert.match(markup, /No sales are currently expected for this product, but actual sales may differ/);
   assertDeliveryEnabled(markup);
-  assert.doesNotMatch(markup, />99\.0<|>Healthy<\/span>/);
+  assert.doesNotMatch(markup, />99\.0<|>Enough stock<\/span>/);
 });
 
 test("restock empty catalog and missing estimates make no complete-demand claim", () => {
   assert.match(
     renderPage(restockRoute, { catalog: [], rows: [] }),
-    /Add or activate products in Inventory/,
+    /Add products or make existing products active in Inventory/,
   );
   const waiting = renderPage(restockRoute, { rows: [] });
   assert.match(waiting, /Waiting for sales estimates/);
@@ -514,7 +514,7 @@ test("unavailable history with a placeholder zero is never presented as usable z
     },
   ];
   const overview = renderPage(overviewRoute, { rows });
-  assert.match(overview, /Current reorder advice is unavailable/);
+  assert.match(overview, /Some products do not have current order suggestions/);
   assert.doesNotMatch(overview, /No sales are currently expected/);
   const restock = renderPage(restockRoute, { rows });
   const productSection = [...restock.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)].find(
@@ -534,9 +534,9 @@ test("expired restock advice suppresses cached quantities while retaining delive
     expired: true,
     rows: [{ ...baseRow, forecastExpired: true, reorderQty: 99 }],
   });
-  assert.match(markup, /Expired forecast/);
-  assert.match(markup, /saved forecast period has ended/);
-  assert.doesNotMatch(markup, />99<|>Healthy<\/span>/);
+  assert.match(markup, /Forecast period ended/);
+  assert.match(markup, /This suggestion needs an update\. Please refresh forecasts/);
+  assert.doesNotMatch(markup, />99<|>Enough stock<\/span>/);
   assertDeliveryEnabled(markup);
 });
 
@@ -571,7 +571,7 @@ test("operational badges describe evidence without fixed low or fabricated high 
   );
 });
 
-test("restock shows recorded test days and quantity error, including poor results without success styling", () => {
+test("restock keeps a brief evidence label without showing test measurements or inventing confidence", () => {
   const markup = renderPage(restockRoute, {
     rows: [
       {
@@ -581,7 +581,7 @@ test("restock shows recorded test days and quantity error, including poor result
     ],
   });
   assert.match(markup, /Tested on past sales/);
-  assert.match(markup, /Tested on 14 past days\..*Average error: 20\.0 units\./);
+  assert.doesNotMatch(markup, /Tested on 14 past days|Average error:/);
   assert.doesNotMatch(markup, /Low confidence|High confidence/);
   const stale = renderEvidence({
     forecastEvidence: { status: "needs_refresh", testObservations: 1, mae: "2", rmse: "3" },
@@ -589,7 +589,7 @@ test("restock shows recorded test days and quantity error, including poor result
   assert.match(stale, /Tested on 1 past day\..*older forecast/);
 });
 
-test("Restock folds measurements into closed Forecast details while keeping actions and critical notices visible", () => {
+test("Restock keeps stock, order quantity, status and actions while leaving measurements in Forecasts", () => {
   const forecastEvidence = {
     status: "tested",
     testObservations: 14,
@@ -613,29 +613,21 @@ test("Restock folds measurements into closed Forecast details while keeping acti
     qualityWarnings: ["Synthetic quality warning"],
   };
   const markup = renderPage(restockRoute, { rows: [{ ...baseRow, ...forecast }], forecast });
-  const details = markup.match(/<details\b([^>]*)>([\s\S]*?)<\/details>/);
-  assert.ok(details);
-  assert.doesNotMatch(details[1], /\bopen\b/);
-  assert.match(details[2], />Forecast details<\/summary>/);
-  assert.match(details[2], /Average error: 1\.5 units/);
-  assert.match(details[2], /Days with missing records: 2/);
-  const visible = markup.replace(/<details\b[^>]*>[\s\S]*?<\/details>/g, "");
-  assert.match(visible, /Tested on 14 of 30 days; accuracy is less certain/);
-  assert.match(visible, /Synthetic fallback reason/);
-  assert.match(visible, /Synthetic quality warning/);
-  assert.match(visible, /High confidence/);
+  assert.doesNotMatch(markup, /Forecast details|Tested on 14 of 30 days/);
+  assert.doesNotMatch(markup, /Synthetic fallback reason|Synthetic quality warning/);
+  assert.match(markup, /Check recent sales before ordering; this suggestion is less certain/);
+  assert.match(markup, /High confidence/);
   for (const label of [
-    "Stock on hand",
-    "Expected daily sales",
-    "Order when stock reaches",
-    "Days stock may last",
-    "Suggested order",
+    "In stock now", "Expected daily sales", "Order when stock reaches",
+    "Days stock may last", "Suggested order", "Enough stock",
   ])
-    assert.ok(visible.includes(label), `${label} stays visible`);
-  assertDeliveryEnabled(visible);
+    assert.ok(markup.includes(label), `${label} stays visible`);
+  assert.match(markup, />20 bag<\/dd>/);
+  assert.match(markup, /Suggested order<\/span><span[^>]*>0<\/span><span[^>]*>bag<\/span>/);
+  assertDeliveryEnabled(markup);
   assert.doesNotMatch(
-    visible,
-    /Average error:|Days with missing records:|Small past error|delivery 3 days|reserve stock|Moving Average estimate/,
+    markup,
+    /Average error:|Days with missing records:|Days left out:|Small past error|delivery 3 days|reserve stock|Moving Average estimate/,
   );
   const full = renderPage(forecastsRoute, { forecast });
   assert.match(full, /Average error: 1\.5 units/);
@@ -643,8 +635,9 @@ test("Restock folds measurements into closed Forecast details while keeping acti
   assert.doesNotMatch(full, />Forecast details<\/summary>/);
   const unavailable = renderPage(restockRoute, {
     rows: [{ ...baseRow, demandAvailable: false, unavailableReason: "Synthetic no estimate" }],
-  }).replace(/<details\b[^>]*>[\s\S]*?<\/details>/g, "");
-  assert.match(unavailable, /Sales estimate unavailable: Synthetic no estimate/);
+  });
+  assert.match(unavailable, /No order suggestion is available yet\. Check the sales records/);
+  assert.doesNotMatch(unavailable, /Synthetic no estimate/);
   assertDeliveryEnabled(unavailable);
 });
 
@@ -727,7 +720,7 @@ test("shortened saved tests stay visible beside older forecast evidence", () => 
   }
 });
 
-test("Forecasts and Restock show the saved test scope while preserving the confidence rating", () => {
+test("Forecasts shows the saved test scope while Restock keeps the confidence rating brief", () => {
   const evidence = {
     status: "tested",
     testObservations: 14,
@@ -754,9 +747,13 @@ test("Forecasts and Restock show the saved test scope while preserving the confi
         forecastConfidence: confidence,
       },
     });
-    assert.match(markup, /Tested on 14 of 30 days; accuracy is less certain\./);
-    if (route === restockRoute) assert.match(markup, /High confidence/);
-    assert.match(markup, /Small past error across 14 consecutive days/);
+    if (route === restockRoute) {
+      assert.match(markup, /High confidence/);
+      assert.doesNotMatch(markup, /Tested on 14 of 30 days|Small past error across 14 consecutive days/);
+    } else {
+      assert.match(markup, /Tested on 14 of 30 days; accuracy is less certain\./);
+      assert.match(markup, /Small past error across 14 consecutive days/);
+    }
     assert.doesNotMatch(markup, /of the requested 7 days/);
   }
   assert.equal(confidence.level, "high");
@@ -768,15 +765,15 @@ test("browser demonstration does not present its heuristic confidence as real ac
     mode: "browser-demo",
     rows: [{ ...baseRow, confidence: "high" }],
   });
-  assert.match(markup, />Demonstration<\/span>/);
+  assert.match(markup, />Sample data<\/span>/);
   assert.doesNotMatch(markup, /High confidence|Low confidence/);
 });
 
-test("operational confidence badges show Python ratings with their measured explanations", () => {
-  for (const [level, label, relativeError] of [
-    ["high", "High confidence", "0.1"],
-    ["medium", "Medium confidence", "0.3"],
-    ["low", "Low confidence", "0.8"],
+test("operational confidence badges keep saved ratings with short practical explanations", () => {
+  for (const [level, label, relativeError, explanation] of [
+    ["high", "High confidence", "0.1", "Past estimates were close to recorded sales. Future sales may differ."],
+    ["medium", "Medium confidence", "0.3", "Past estimates sometimes differed from recorded sales. Check recent sales before ordering."],
+    ["low", "Low confidence", "0.8", "This estimate is less certain. Check recent sales before ordering."],
   ]) {
     const markup = renderPage(restockRoute, {
       rows: [
@@ -794,9 +791,9 @@ test("operational confidence badges show Python ratings with their measured expl
       ],
     });
     assert.match(markup, new RegExp(label));
-    assert.match(markup, /Saved past error rating/);
-    assert.match(markup, /Average error relative to sales:/);
-    assert.match(markup, /Tested on 14 past days/);
+    assert.ok(markup.includes(`title="${explanation}"`));
+    assert.doesNotMatch(markup, /Saved past error rating|Average error relative to sales:/);
+    assert.doesNotMatch(markup, /Tested on 14 past days/);
   }
 });
 
@@ -886,8 +883,8 @@ test("Forecasts defaults to the saved first-ranked active product and has no Ove
     "saved rank wins over catalog order and sales quantities",
   );
   assert.match(markup, /<h3[^>]*>Saved top product<\/h3>/);
-  assert.match(markup, /MAE 2\.5.*RMSE 2\.8/);
-  assert.doesNotMatch(markup, /Overall results|MAE 50\.5|RMSE 70\.7|<option value="">/);
+  assert.match(markup, /MAE \(average error\): 2\.5.*RMSE: 2\.8/);
+  assert.doesNotMatch(markup, /Overall results|MAE \(average error\): 50\.5|RMSE: 70\.7|<option value="">/);
 });
 
 test("Forecasts skips inactive saved ranks and uses a stable forecast-bearing fallback for legacy results", () => {
@@ -1041,7 +1038,7 @@ test("Moving Average score descriptions retain saved settings during a replaceme
         /These results use 7 days of sales\. Refresh to use your new 30-day setting\./,
       );
       assert.doesNotMatch(markup, /Uses the previous 30 days of sales/);
-      assert.match(markup, /MAE 1\.2.*RMSE 1\.8/);
+      assert.match(markup, /MAE \(average error\): 1\.2.*RMSE: 1\.8/);
     }
   }
   const updated = renderPage(forecastsRoute, {
@@ -1096,7 +1093,7 @@ test("legacy results disclose an unknown Moving Average window without substitut
       forecast: { holdout: [], future: [] },
       settings: { maWindow: 30 },
     });
-    assert.match(markup, /Sales window unavailable for these results/);
+    assert.match(markup, /The number of days used is unavailable for these results/);
     assert.doesNotMatch(markup, /Uses the previous (?:7|30) days of sales|Displayed results used/);
   }
   const loading = renderPage(forecastsRoute, { result: false, settings: { maWindow: 30 } });
@@ -1115,7 +1112,7 @@ test("overview withholds mixed-unit pooled scores while Forecasts opens individu
         overallScores,
       });
       assert.match(markup, /Products use different units\. Choose a product/);
-      assert.doesNotMatch(markup, /MAE 50\.5|RMSE 70\.7|>50\.5<|>Selected<\/span>/);
+      assert.doesNotMatch(markup, /MAE \(average error\): 50\.5|RMSE: 70\.7|>50\.5<|>Selected<\/span>/);
     }
     const other = { ...product, id: "other-unit", sku: "ZZZ-002", unit: "litre" };
     const markup = renderPage(forecastsRoute, {
@@ -1130,10 +1127,10 @@ test("overview withholds mixed-unit pooled scores while Forecasts opens individu
         },
       },
     });
-    assert.match(markup, /MAE 1\.2.*RMSE 1\.8/);
+    assert.match(markup, /MAE \(average error\): 1\.2.*RMSE: 1\.8/);
     assert.doesNotMatch(
       markup,
-      /Overall results|Products use different units|MAE 50\.5|RMSE 70\.7/,
+      /Overall results|Products use different units|MAE \(average error\): 50\.5|RMSE: 70\.7/,
     );
   }
 });
@@ -1154,7 +1151,7 @@ test("cached browser demonstration scores are withheld when product units differ
       },
     });
     assert.match(markup, /Products use different units\. Choose a product/);
-    assert.doesNotMatch(markup, /MAE 50\.5|RMSE 70\.7|>50\.5<|>Selected<\/span>/);
+    assert.doesNotMatch(markup, /MAE \(average error\): 50\.5|RMSE: 70\.7|>50\.5<|>Selected<\/span>/);
   }
 });
 

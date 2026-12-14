@@ -54,7 +54,7 @@ function ForecastsPage() {
     savedMaWindow !== undefined && Number.isInteger(savedMaWindow) && savedMaWindow > 0
       ? `Uses the previous ${savedMaWindow} days of sales.`
       : result
-        ? "Sales window unavailable for these results"
+        ? "The number of days used is unavailable for these results"
         : "Averages recent daily sales";
   const refreshAdvice = forecastRefreshAdvice(mode, canRefreshForecast, schedule);
   const ready = Boolean(result);
@@ -113,6 +113,10 @@ function ForecastsPage() {
       <header className="page-heading flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="font-display text-3xl font-medium tracking-tight">Sales forecasts</h1>
+          <p className="mt-2 text-sm text-muted">
+            Forecasts are predictions based on past sales. Use them to help plan stock; actual sales
+            may be different.
+          </p>
         </div>
         {canRefreshForecast && (
           <div className="flex items-center gap-4">
@@ -150,7 +154,7 @@ function ForecastsPage() {
           <CardContent>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label htmlFor="forecast-grain">View</Label>
+                <Label htmlFor="forecast-grain">Group dates by</Label>
                 <Select
                   id="forecast-grain"
                   value={grainView}
@@ -189,7 +193,7 @@ function ForecastsPage() {
       </div>
 
       {!showOverall && (
-        <section aria-label="Model scores" className="grid gap-3 md:grid-cols-3">
+        <section aria-label="Forecast method scores" className="grid gap-3 md:grid-cols-3">
           <Score
             name="Ensemble"
             mae={scores?.ensembleMae}
@@ -272,8 +276,8 @@ function ForecastsPage() {
                   }
                 >
                   <option value="line">Line</option>
-                  <option value="area">Area</option>
-                  <option value="candlestick">Candlestick</option>
+                  <option value="area">Filled area</option>
+                  <option value="candlestick">Range bars (candlestick)</option>
                   <option value="step">Step</option>
                 </Select>
               </div>
@@ -334,16 +338,18 @@ function ForecastsPage() {
               <p className="mt-3 text-xs text-muted">
                 {mode === "browser-demo" && "Sample data and example ranges. "}
                 {grainView !== "daily" &&
-                  "Totals include only available dates. Partial periods are incomplete; sales ranges appear in Daily view."}
+                  "Totals use only the dates with estimates. The first or last week or month may be incomplete. Choose Daily to see estimated sales ranges."}
               </p>
             )}
             {mode === "api" && (
               <details className="mt-3 text-sm text-muted">
-                <summary className="cursor-pointer font-medium">How confidence is rated</summary>
+                <summary className="cursor-pointer font-medium">
+                  How the reliability rating works
+                </summary>
                 <p className="mt-2">
                   High: up to 20% past error. Medium: up to 50%. Both need at least 14 tested days
-                  in a row with sales. Low means larger errors or fewer records. Future sales may
-                  differ.
+                  in a row, with some sales across that period. Low means larger errors or too
+                  little usable test history. These ratings describe past results; future sales may differ.
                 </p>
               </details>
             )}
@@ -357,7 +363,7 @@ function ForecastsPage() {
           <CardDescription>Lower error means closer estimates.</CardDescription>
           <Input
             aria-label="Search forecast errors"
-            placeholder="Search by product name or SKU"
+            placeholder="Search by product name or code (SKU)"
             value={errorSearch}
             onChange={(event) => setErrorSearch(event.target.value)}
           />
@@ -397,7 +403,7 @@ function ForecastsPage() {
                           Product
                         </th>
                         <th scope="col" className="px-4 py-3 text-center font-medium">
-                          Sales days
+                          Days with sales
                         </th>
                         <th scope="col" className="px-4 py-3 text-center font-medium">
                           Moving Average error
@@ -444,7 +450,7 @@ function ForecastsPage() {
                                   unavailableReason={f.unavailableReason}
                                 />
                               ) : (
-                                <span className="text-xs text-muted">Synthetic demonstration</span>
+                                <span className="text-xs text-muted">Made-up data for demonstration</span>
                               )}
                             </td>
                             <td className="px-4 py-3 text-xs text-muted">
@@ -500,7 +506,7 @@ function ProductPicker({
         type="button"
         className="flex h-11 w-full items-center justify-between rounded-lg border border-border bg-surface px-3 text-left text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50"
         aria-haspopup="listbox"
-        aria-label="Choose all products or one product to forecast"
+        aria-label="View forecasts for all products or one product"
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
@@ -515,7 +521,7 @@ function ProductPicker({
           <Input
             autoFocus
             aria-label="Search forecast products"
-            placeholder="Search products or SKU"
+            placeholder="Search product name or code (SKU)"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -540,7 +546,7 @@ function ProductPicker({
                 >
                   All products
                   <span className="mt-0.5 block text-xs font-normal text-muted">
-                    Combined forecast by counting unit
+                    Predictions grouped by unit, such as pieces or bottles
                   </span>
                 </button>
                 {visibleProducts.length ? (
@@ -596,9 +602,10 @@ function Score({
             <div className="mt-1 text-sm tabular">
               <p>Average error: {metric(mae)}</p>
               <details className="mt-2 text-xs text-muted">
-                <summary className="cursor-pointer text-primary">Technical details</summary>
+                <summary className="cursor-pointer text-primary">About these error scores</summary>
                 <p className="mt-2">
-                  MAE {metric(mae)} · RMSE {metric(rmse)} (gives more weight to large mistakes).
+                  MAE (average error): {metric(mae)}. RMSE: {metric(rmse)}. RMSE gives more weight to
+                  large mistakes. Lower scores mean closer past predictions.
                 </p>
               </details>
             </div>

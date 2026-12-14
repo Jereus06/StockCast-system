@@ -90,6 +90,34 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  backup:
+    profiles: [backups]
+    build:
+      context: .
+      dockerfile: deploy/backup.Dockerfile
+    user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
+    environment:
+      PGHOST: database
+      PGDATABASE: stockcast
+      PGUSER: stockcast
+      PGPASSWORD: ${APP_DB_PASSWORD:?Run npm start or configure .env}
+      PGCONNECT_TIMEOUT: "10"
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      BACKUP_RETRY_SECONDS: ${BACKUP_RETRY_SECONDS:-300}
+    volumes:
+      - ${BACKUP_HOST_DIR:-./backups/automatic}:/backups
+    depends_on:
+      initialize:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, node, /opt/stockcast/automatic-backup.mjs, --health]
+      interval: 60s
+      timeout: 10s
+      retries: 2
+      start_period: 120s
+    restart: unless-stopped
+
   web:
     build: .
     environment:

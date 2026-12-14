@@ -149,6 +149,13 @@ dashboard reports these results as stale until a fresh run completes.
 Sales CSV exports include the actual saved `source_record_key`; unkeyed/manual records remain
 blank. Normal API CSV exports quote every field and prefix formula-like text with a tab, leaving
 numeric values unchanged. Existing SKU/key trimming restores guarded identities on reimport.
+
+Sales, stock-movement, data-quality, and questionnaire exports accept the optional query
+`readable=true`. The frontend download links use it to display readable headings from
+`app/csv_headers.py`; direct API calls without it retain their technical column names.
+Only the header row changes, preserving column order, values, existing date filters,
+and missing-price blanks. The guided sales importer recognizes the readable sales headings.
+
 Inventory snapshots prefer exact SKUs before unique case-insensitive matches; ambiguous folded
 matches reject and roll back the complete transaction. Source SKU whitespace is trimmed.
 

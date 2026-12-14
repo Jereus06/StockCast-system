@@ -449,9 +449,9 @@ try {
     "Dropdown options are above the summary cards",
   );
   await page.screenshot({ path: `${output}/sales-report-dropdown.png`, fullPage: true });
-  await page.getByPlaceholder("Search name or SKU").fill("SYN-079");
+  await page.getByPlaceholder("Search product name or code (SKU)").fill("SYN-079");
   await page.getByRole("option", { name: /Synthetic item 079/ }).click();
-  const performance = page.getByRole("table", { name: "Product performance", exact: true });
+  const performance = page.getByRole("table", { name: "Sales by product", exact: true });
   await tableAligned(performance, [1, 2, 3]);
   assert.match(await performance.locator("tbody").innerText(), /3 piece/);
   await page.screenshot({ path: `${output}/product-performance-balanced.png`, fullPage: true });
@@ -841,10 +841,10 @@ try {
     "Camera errors remain actionable; late permission results and closing the mobile dialog release the camera without opening a file chooser.",
   );
 
-  await page.getByRole("tab", { name: "Stock movements", exact: true }).click();
-  const movementTable = page.getByRole("table", { name: "Inventory stock movements" });
+  await page.getByRole("tab", { name: "Stock changes", exact: true }).click();
+  const movementTable = page.getByRole("table", { name: "Stock changes" });
   const movementScroll = movementTable.locator("..");
-  await bounded(movementScroll, "Stock movement ledger");
+  await bounded(movementScroll, "Stock changes");
   const headerTop = await movementTable
     .locator("thead")
     .evaluate((el) => el.getBoundingClientRect().top);
@@ -856,9 +856,9 @@ try {
   await page.getByRole("tab", { name: "Daily sales", exact: true }).click();
   const daily = page.locator('[data-state="active"] .record-scroll').first();
   await bounded(daily, "Daily sales table");
-  await page.getByRole("tab", { name: "Sales ledger", exact: true }).click();
-  await bounded(page.locator('[data-state="active"] .record-scroll').first(), "Sales ledger");
-  const ledger = page.getByRole("table", { name: "Recent sales", exact: true });
+  await page.getByRole("tab", { name: "Sales history", exact: true }).click();
+  await bounded(page.locator('[data-state="active"] .record-scroll').first(), "Sales history");
+  const ledger = page.getByRole("table", { name: "Sales history", exact: true });
   await tableAligned(ledger, [2]);
   assert.equal(await ledger.locator("thead th").count(), 5);
   assert.equal(await ledger.locator("tbody tr").count(), 40);
@@ -878,7 +878,7 @@ try {
   );
   await page.screenshot({ path: `${output}/sales-ledger-balanced.png`, fullPage: true });
   passed(
-    "Sales ledger and Product performance headings align with values, keeping filtered records and 40-row ledger pages.",
+    "Sales history and Product performance headings align with values, keeping filtered records and 40-row ledger pages.",
   );
   await page.getByRole("tab", { name: "Low stock", exact: true }).click();
   const lowStock = page.locator('[data-state="active"] .record-scroll').first();

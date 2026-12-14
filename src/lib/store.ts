@@ -277,7 +277,7 @@ export const useAppStore = create<Store>()(
           );
         }
         const product = requireActiveProduct(get(), productId);
-        if (qty > product.currentStock) throw new Error("Sale quantity exceeds current stock.");
+        if (qty > product.currentStock) throw new Error("The quantity sold is more than the stock available. Check the quantity and stock count.");
         const sale: Sale = {
           id: `s-${productId}-${date}-${Date.now()}`,
           productId,
@@ -336,7 +336,7 @@ export const useAppStore = create<Store>()(
           throw new Error("Deliveries and returns must increase stock.");
         }
         if (input.movementType === "write_off" && input.quantityDelta > 0) {
-          throw new Error("Write-offs must decrease stock.");
+          throw new Error("Removing damaged or lost items must reduce stock.");
         }
         if (get().dataMode === "api") {
           const session = requireSession(get());
@@ -366,7 +366,7 @@ export const useAppStore = create<Store>()(
           // A refreshed balance may already include a submission whose response was lost.
           // Only its unchanged retry can bypass the local stock check; the server confirms it.
           if (product && stockBalance(product.currentStock + input.quantityDelta) < 0)
-            throw new Error("Movement would make stock negative.");
+            throw new Error("This change would remove more stock than is available. Check the quantity.");
           if (input.idempotencyKey && !submissions.has(input.idempotencyKey)) {
             submissions.set(input.idempotencyKey, signature);
           }
@@ -403,7 +403,7 @@ export const useAppStore = create<Store>()(
             "Stock movements cannot be future-dated. Use the business's current date or an earlier date.",
           );
         }
-        if (balance < 0) throw new Error("Movement would make stock negative.");
+        if (balance < 0) throw new Error("This change would remove more stock than is available. Check the quantity.");
         set({
           products: get().products.map((p) =>
             p.id === input.productId ? { ...p, currentStock: balance } : p,
@@ -778,7 +778,7 @@ export const useAppStore = create<Store>()(
             session,
             set,
             get,
-            "Sales import was saved, but the ledger could not be refreshed. Reload saved records; do not repeat the import.",
+            "Sales import was saved, but the sales history could not be reloaded. Reload saved records; do not repeat the import.",
           );
           return result;
         }
@@ -820,7 +820,7 @@ export const useAppStore = create<Store>()(
               session,
               set,
               get,
-              "Sale deleted and stock restored, but the ledger could not be refreshed. Reload saved records; do not repeat the deletion.",
+              "Sale deleted and stock restored, but the sales history could not be reloaded. Reload saved records; do not repeat the deletion.",
             ),
             get().refreshInventoryMovements(),
           ]);
@@ -873,7 +873,7 @@ export const useAppStore = create<Store>()(
             session,
             set,
             get,
-            "Sales deleted, but the ledger could not be refreshed. Reload saved records; do not repeat the deletion.",
+            "Sales deleted, but the sales history could not be reloaded. Reload saved records; do not repeat the deletion.",
           );
           return result;
         }
@@ -882,7 +882,7 @@ export const useAppStore = create<Store>()(
             (movement) => movement.saleId && selectedIds.has(movement.saleId),
           )
         )
-          throw new Error("Sales linked to stock movements cannot be deleted.");
+          throw new Error("These sales have saved stock changes and cannot be removed as imported history.");
         invalidatePipelineCache();
         set({ sales: get().sales.filter((sale) => !selectedIds.has(sale.id)) });
         return { deletedRows: selected.length };
@@ -1069,7 +1069,7 @@ function anonymousApiState(): Partial<Store> {
 
 function requireOwner(store: Store) {
   if (store.dataMode === "api" && requireSession(store).role !== "owner") {
-    throw new Error("Owner role required.");
+    throw new Error("Only the store owner can do this.");
   }
 }
 

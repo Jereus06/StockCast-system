@@ -54,8 +54,8 @@ function DataQualityPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
       <header className="page-heading">
-        <h1 className="font-display text-3xl">Sales record review</h1>
-        <p className="mt-2 text-muted">
+        <h1 className="font-display text-3xl">Check sales records</h1>
+        <p className="mt-2">
           Tell us what happened on days with missing sales records. A blank day could mean no sales,
           a closed store, or missing records.
         </p>
@@ -65,7 +65,8 @@ function DataQualityPage() {
           <CardTitle>Review a date</CardTitle>
           <CardDescription>
             Choose a product, or select “All products” if this applies to the whole store. A
-            product's review takes priority for that date.
+            separate review for one product replaces the store-wide explanation for that product
+            on that date.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -131,7 +132,7 @@ function DataQualityPage() {
                 window.location.assign(api.exportUrl(session.businessId, "data-quality"))
               }
             >
-              Export change history
+              Download review history (CSV)
             </Button>
           </div>
         </CardContent>
@@ -183,7 +184,7 @@ function DataQualityPage() {
                             .catch((e: Error) => toast.error(e.message))
                         }
                       >
-                        Remove
+                        Remove review
                       </Button>
                     )}
                   </div>

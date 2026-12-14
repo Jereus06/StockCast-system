@@ -253,8 +253,8 @@ function mountSettings(onSave) {
 test("an untouched panel follows refreshed settings and saves only actual field edits", async () => {
   const h = mountSettings();
   h.canonical({ maWindow: 14, coverDays: 10, apiVersion: "version-2" });
-  assert.equal(h.field("Moving Average window (days)").props.value, "14");
-  assert.equal(h.field("Cover days after delivery").props.value, "10");
+  assert.equal(h.field("Days used for the Moving Average").props.value, "14");
+  assert.equal(h.field("Days stock should last after delivery").props.value, "10");
   await h.save();
   assert.equal(h.requests.length, 0, "an unchanged save cannot restore the older settings");
   h.fill("Store name", "Edited store");
@@ -268,17 +268,17 @@ test("an untouched panel follows refreshed settings and saves only actual field 
 test("invalid cover text and explicit edits survive canonical refresh until the input is valid", async () => {
   const h = mountSettings();
   h.fill("Store name", "Edited store");
-  h.fill("Cover days after delivery", "");
+  h.fill("Days stock should last after delivery", "");
   h.canonical({ maWindow: 14, coverDays: 10, apiVersion: "version-2" });
-  assert.equal(h.field("Cover days after delivery").props.value, "");
+  assert.equal(h.field("Days stock should last after delivery").props.value, "");
   assert.equal(h.field("Store name").props.value, "Edited store");
   await h.save();
   assert.equal(h.requests.length, 0);
-  h.fill("Cover days after delivery", "12");
+  h.fill("Days stock should last after delivery", "12");
   await h.save();
   h.render();
   assert.deepEqual(h.requests, [{ storeName: "Edited store", coverDays: 12 }]);
-  assert.equal(h.field("Cover days after delivery").props.value, "12");
+  assert.equal(h.field("Days stock should last after delivery").props.value, "12");
   assert.equal(h.state.settings.maWindow, 14);
 });
 
@@ -296,13 +296,13 @@ test("a settings conflict preserves edits over the refreshed canonical values fo
     }
     state.settings = { ...state.settings, ...patch, apiVersion: "version-3" };
   });
-  h.fill("Moving Average window (days)", "30");
-  h.fill("Cover days after delivery", "12");
+  h.fill("Days used for the Moving Average", "30");
+  h.fill("Days stock should last after delivery", "12");
   await h.save();
   h.render();
   assert.equal(h.field("Store name").props.value, "Remote store");
-  assert.equal(h.field("Moving Average window (days)").props.value, "30");
-  assert.equal(h.field("Cover days after delivery").props.value, "12");
+  assert.equal(h.field("Days used for the Moving Average").props.value, "30");
+  assert.equal(h.field("Days stock should last after delivery").props.value, "12");
   assert.equal(h.notices.at(-1).kind, "error");
   assert.equal(h.requests.length, 1, "do not retry a rejected version automatically");
   await h.save();
@@ -312,8 +312,8 @@ test("a settings conflict preserves edits over the refreshed canonical values fo
     { maWindow: 30, coverDays: 12 },
   ]);
   h.canonical({ maWindow: 28, coverDays: 9, apiVersion: "version-4" });
-  assert.equal(h.field("Moving Average window (days)").props.value, "28");
-  assert.equal(h.field("Cover days after delivery").props.value, "9");
+  assert.equal(h.field("Days used for the Moving Average").props.value, "28");
+  assert.equal(h.field("Days stock should last after delivery").props.value, "9");
 });
 
 test("pending saves reject duplicate handlers and clear only the values that successfully submitted", async () => {
@@ -322,38 +322,38 @@ test("pending saves reject duplicate handlers and clear only the values that suc
     finish = resolve;
   });
   const h = mountSettings(() => pending);
-  h.fill("Moving Average window (days)", "30");
+  h.fill("Days used for the Moving Average", "30");
   const save = h.save();
   await h.save();
   h.render();
   assert.equal(h.requests.length, 1);
-  assert.equal(h.field("Moving Average window (days)").props.disabled, true);
+  assert.equal(h.field("Days used for the Moving Average").props.disabled, true);
   // A late handler must not be erased by an earlier successful submission.
-  h.fill("Moving Average window (days)", "28");
+  h.fill("Days used for the Moving Average", "28");
   h.canonical({ maWindow: 30, storeName: "Fresh profile", apiVersion: "version-2" });
   finish();
   await save;
   h.render();
-  assert.equal(h.field("Moving Average window (days)").props.value, "28");
+  assert.equal(h.field("Days used for the Moving Average").props.value, "28");
   assert.equal(h.field("Store name").props.value, "Fresh profile");
-  assert.equal(h.field("Moving Average window (days)").props.disabled, false);
+  assert.equal(h.field("Days used for the Moving Average").props.disabled, false);
 });
 
 for (const days of [1, 30, 90, 365]) {
   test(`a typed ${days}-day horizon saves the exact number`, async () => {
     const h = mountSettings();
-    h.fill("Forecast horizon", String(days));
+    h.fill("Days ahead to predict", String(days));
     assert.equal(h.requests.length, 0, "typing alone does not save settings");
-    assert.equal(h.field("Forecast horizon").type, "Input");
-    assert.equal(h.field("Forecast horizon").props.type, "number");
-    assert.equal(h.field("Forecast horizon").props.min, 1);
-    assert.equal(h.field("Forecast horizon").props.max, 365);
+    assert.equal(h.field("Days ahead to predict").type, "Input");
+    assert.equal(h.field("Days ahead to predict").props.type, "number");
+    assert.equal(h.field("Days ahead to predict").props.min, 1);
+    assert.equal(h.field("Days ahead to predict").props.max, 365);
     await h.save();
     h.render();
     assert.deepEqual(h.requests, [{ forecastHorizon: days }]);
     assert.equal(h.state.settings.forecastHorizon, days);
-    assert.equal(h.field("Forecast horizon").props.value, String(days));
-    assert.equal(h.field("Forecast horizon").props["aria-invalid"], undefined);
+    assert.equal(h.field("Days ahead to predict").props.value, String(days));
+    assert.equal(h.field("Days ahead to predict").props["aria-invalid"], undefined);
   });
 }
 
@@ -361,9 +361,9 @@ for (const value of ["", "0", "-1", "1.5", "366", "100000"]) {
   test(`invalid horizon ${JSON.stringify(value)} warns and prevents every settings save`, async () => {
     const h = mountSettings();
     h.fill("Store name", "An unrelated pending edit");
-    h.fill("Forecast horizon", value);
-    assert.equal(h.field("Forecast horizon").props.value, value, "do not silently clamp input");
-    assert.equal(h.field("Forecast horizon").props["aria-invalid"], true);
+    h.fill("Days ahead to predict", value);
+    assert.equal(h.field("Days ahead to predict").props.value, value, "do not silently clamp input");
+    assert.equal(h.field("Days ahead to predict").props["aria-invalid"], true);
     const warning = h.nodes().find((node) => node.props.id === "settings-forecast-horizon-error");
     assert.equal(warning?.props.role, "alert");
     assert.equal(
@@ -376,7 +376,7 @@ for (const value of ["", "0", "-1", "1.5", "366", "100000"]) {
     await h.save();
     assert.equal(h.requests.length, 0);
     assert.equal(h.state.settings.forecastHorizon, defaults.forecastHorizon);
-    h.fill("Forecast horizon", "365");
+    h.fill("Days ahead to predict", "365");
     await h.save();
     h.render();
     assert.deepEqual(h.requests, [
@@ -392,22 +392,22 @@ for (const value of ["", "0", "-1", "1.5", "366", "100000"]) {
 test("loaded custom horizons survive profile saves and typed drafts survive remote updates", async () => {
   const h = mountSettings();
   h.canonical({ forecastHorizon: 90, apiVersion: "version-2" });
-  assert.equal(h.field("Forecast horizon").props.value, "90");
+  assert.equal(h.field("Days ahead to predict").props.value, "90");
   h.fill("Store name", "Edited profile");
   await h.save();
   h.render();
   assert.deepEqual(h.requests, [{ storeName: "Edited profile" }]);
   assert.equal(h.state.settings.forecastHorizon, 90);
-  h.fill("Forecast horizon", "180");
+  h.fill("Days ahead to predict", "180");
   h.canonical({ forecastHorizon: 60, maWindow: 30, apiVersion: "version-3" });
-  assert.equal(h.field("Forecast horizon").props.value, "180");
+  assert.equal(h.field("Days ahead to predict").props.value, "180");
   await h.save();
   h.render();
   assert.deepEqual(h.requests.at(-1), { forecastHorizon: 180 });
   assert.equal(h.state.settings.maWindow, 30);
   h.canonical({ forecastHorizon: 365, apiVersion: "version-4" });
   assert.equal(
-    h.field("Forecast horizon").props.value,
+    h.field("Days ahead to predict").props.value,
     "365",
     "a successful save clears the submitted draft",
   );
@@ -419,11 +419,11 @@ test("failed horizon saves retain the typed value for an intentional retry", asy
     if (++attempts === 1) throw new Error("Save failed");
     state.settings = { ...state.settings, ...patch };
   });
-  h.fill("Forecast horizon", "365");
+  h.fill("Days ahead to predict", "365");
   await h.save();
   h.render();
   assert.equal(h.state.settings.forecastHorizon, defaults.forecastHorizon);
-  assert.equal(h.field("Forecast horizon").props.value, "365");
+  assert.equal(h.field("Days ahead to predict").props.value, "365");
   await h.save();
   h.render();
   assert.equal(h.state.settings.forecastHorizon, 365);

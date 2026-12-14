@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { ForecastEvidenceBadge } from "@/components/forecast-evidence-badge";
-import { DemandEvidence } from "@/components/demand-evidence";
 import { useForecast } from "@/components/forecast-context";
 import { ReceiveStockDialog } from "@/components/receive-stock-dialog";
 import { StatusBadge } from "@/components/status-badge";
@@ -117,12 +116,16 @@ function RestockPage() {
     <div className="page-enter mx-auto flex max-w-6xl flex-col gap-6">
       <header className="page-heading">
         <h1 className="font-display text-3xl font-medium tracking-tight">
-          Restocking recommendations
+          Restock suggestions
         </h1>
+        <p className="mt-2 text-sm">
+          See which products may need more stock and how much to order. These are suggestions;
+          record a delivery only after the stock arrives.
+        </p>
         <div className="mt-3 max-w-md">
           <Input
             aria-label="Search restocking products"
-            placeholder="Search by product name or SKU"
+            placeholder="Search by product name or code (SKU)"
             value={productSearch}
             onChange={(event) => setProductSearch(event.target.value)}
           />
@@ -137,8 +140,8 @@ function RestockPage() {
       ) : products.length === 0 ? (
         <p className="page-note text-sm text-muted">
           {canManageProducts
-            ? "Add or activate products in Inventory to see restocking recommendations."
-            : "No active products to assess. Ask the owner to add or activate products."}
+            ? "Add products or make existing products active in Inventory to see restock suggestions."
+            : "No active products yet. Ask the owner to add products or make existing products active."}
         </p>
       ) : filteredProducts.length === 0 ? (
         <p className="page-note text-sm text-muted">No products match your search.</p>
@@ -162,7 +165,7 @@ function RestockPage() {
                     {pageItems.map((product) => (
                       <div key={product.id} className="rounded-xl border border-border p-3">
                         <p className="text-sm font-medium">{product.name}</p>
-                        <DemandEvidence forecast={result?.byProduct[product.id]} compact />
+                        <p className="text-sm text-muted">Product code: {product.sku}</p>
                       </div>
                     ))}
                   </div>
@@ -179,7 +182,7 @@ function RestockPage() {
           </Section>
           <Section
             resetKey={productSearch}
-            title="Watch list"
+            title="Stock watch list"
             empty="No products are getting low on stock."
           >
             {groups.watch.map(renderRow)}
@@ -300,6 +303,24 @@ function RestockCard({
   const mode = useAppStore((s) => s.dataMode);
   const available = hasCurrentDemand(row);
   const zeroDemand = available && row.dailyDemand === 0;
+  const evidence = row.forecastEvidence ?? forecast?.forecastEvidence;
+  const confidence = row.forecastConfidence ?? forecast?.forecastConfidence;
+  const uncertain =
+    confidence?.level === "low" ||
+    !evidence ||
+    evidence.status === "basic" ||
+    evidence.status === "untested" ||
+    Boolean(row.fallbackReason ?? forecast?.fallbackReason) ||
+    (row.qualityWarnings ?? forecast?.qualityWarnings ?? []).some((warning) => warning.trim());
+  const notice = !available
+    ? row.forecastExpired
+      ? `This suggestion needs an update. Please ${refreshAdvice}.`
+      : `No order suggestion is available yet. Check the sales records and ${refreshAdvice}.`
+    : evidence?.status === "needs_refresh"
+      ? `This suggestion needs an update. Please ${refreshAdvice} before ordering.`
+      : uncertain
+        ? "Check recent sales before ordering; this suggestion is less certain."
+        : null;
   return (
     <Card>
       <CardContent className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -309,7 +330,7 @@ function RestockCard({
             {!available ? (
               <>
                 <Badge variant="warning">
-                  {row.forecastExpired ? "Expired forecast" : "Sales estimate unavailable"}
+                  {row.forecastExpired ? "Forecast period ended" : "Sales estimate unavailable"}
                 </Badge>
                 {p.currentStock <= 0 && <StatusBadge status="stockout" />}
               </>
@@ -323,41 +344,23 @@ function RestockCard({
             )}
             {(available || mode === "browser-demo") && (
               <ForecastEvidenceBadge
-                evidence={row.forecastEvidence}
-                confidence={row.forecastConfidence}
+                evidence={evidence}
+                confidence={confidence}
                 demonstration={mode === "browser-demo"}
               />
             )}
           </div>
           <p className="text-sm text-muted">
-            {p.sku} · {p.category}
+            Product code: {p.sku} · {p.category}
           </p>
           {zeroDemand && (
             <p className="text-sm text-muted">
-              The current estimate is zero sales. We cannot estimate how long this stock may last.
+              No sales are currently expected for this product, but actual sales may differ.
             </p>
           )}
-          <DemandEvidence
-            compact
-            forecast={forecast}
-            forecastEvidence={row.forecastEvidence}
-            forecastConfidence={row.forecastConfidence}
-            unavailableReason={
-              !available
-                ? (row.unavailableReason ??
-                  forecast?.unavailableReason ??
-                  (row.forecastExpired
-                    ? `The saved forecast period has ended. Review recent sales and ${refreshAdvice}.`
-                    : "No sales estimate yet. Check the sales records and review missing days."))
-                : undefined
-            }
-            fallbackReason={row.fallbackReason}
-            unknownDays={row.unknownDays}
-            excludedDays={row.excludedDays}
-            qualityWarnings={row.qualityWarnings}
-          />
+          {notice && <p className="text-sm text-muted">{notice}</p>}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 pt-2 text-sm sm:grid-cols-4">
-            <Stat label="Stock on hand" value={`${num(p.currentStock)} ${p.unit}`} />
+            <Stat label="In stock now" value={`${num(p.currentStock)} ${p.unit}`} />
             <Stat label="Expected daily sales" value={available ? num(row.dailyDemand, 1) : "—"} />
             <Stat
               label="Order when stock reaches"
@@ -377,6 +380,7 @@ function RestockCard({
             <span className="font-display text-3xl font-medium tabular">
               {available ? num(row.reorderQty) : "—"}
             </span>
+            {available && <span className="ml-1 text-sm text-muted">{p.unit}</span>}
           </p>
           {canReceiveStock && p.isActive !== false && (
             <Button

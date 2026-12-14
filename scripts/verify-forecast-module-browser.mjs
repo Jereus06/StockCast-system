@@ -453,7 +453,7 @@ try {
   // A horizontal SVG path has a zero-height bounding box but a visible stroke.
   await page.locator(".recharts-line-curve").first().waitFor({ state: "attached" });
   await page.locator(".recharts-surface").first().waitFor();
-  await page.getByText("Predicted (XGBoost)", { exact: true }).waitFor();
+  await page.getByText("Estimated sales (XGBoost)", { exact: true }).waitFor();
   await page.waitForFunction(() => document.querySelectorAll(".recharts-line-curve").length === 2);
   assert.equal(await page.locator("#forecast-horizon").count(), 0);
   assert.equal(await page.locator("summary", { hasText: "Advanced options" }).count(), 0);
@@ -464,7 +464,7 @@ try {
   );
   assert.equal(await page.locator("#forecast-metric").count(), 0);
   assert.equal(await page.getByRole("combobox", { name: "Forecast horizon unit" }).count(), 0);
-  const scoresText = await page.getByRole("region", { name: "Model scores" }).innerText();
+  const scoresText = await page.getByRole("region", { name: "Forecast method scores" }).innerText();
   assert.match(scoresText, /Average error: 1/);
   assert.equal(await page.getByText("Chosen method", { exact: true }).count(), 1); // Selected XGBoost card.
   assert.equal(await page.getByText("Recommended method", { exact: true }).count(), 1); // Table header.
@@ -489,12 +489,12 @@ try {
   assert(lineLegend.every((item) => item.icons.join(",") === "line,circle"));
   await chartType.selectOption("area");
   await page
-    .locator('.recharts-area-curve[name="Predicted (XGBoost)"]')
+    .locator('.recharts-area-curve[name="Estimated sales (XGBoost)"]')
     .waitFor({ state: "attached" });
   assert.equal(await page.locator(".recharts-line-curve").count(), 0);
   for (const [name, observations] of [
-    ["Actual", 30],
-    ["Predicted (XGBoost)", 60],
+    ["Recorded sales", 30],
+    ["Estimated sales (XGBoost)", 60],
   ]) {
     const path = await page.locator(`.recharts-area-curve[name="${name}"]`).getAttribute("d");
     assert.equal(
@@ -503,7 +503,7 @@ try {
       `${name} area uses only known observations.`,
     );
   }
-  assert.equal(await page.getByRole("region", { name: "Model scores" }).innerText(), scoresText);
+  assert.equal(await page.getByRole("region", { name: "Forecast method scores" }).innerText(), scoresText);
   assert.equal(await page.locator("#forecast-horizon").count(), 0);
   await page.screenshot({ path: `${output}/chart-area.png`, fullPage: true });
   passed(
@@ -512,14 +512,14 @@ try {
   assert.deepEqual(await forecastLegend(page), lineLegend);
   await chartType.selectOption("step");
   const stepPath = await page
-    .locator('.recharts-line-curve[name="Predicted (XGBoost)"]')
+    .locator('.recharts-line-curve[name="Estimated sales (XGBoost)"]')
     .getAttribute("d");
   assert(
     (stepPath.match(/[ML]/g) ?? []).length > 60,
     "Step draws horizontal/vertical segments between saved dates",
   );
   assert.deepEqual(await forecastLegend(page), lineLegend);
-  assert.equal(await page.getByRole("region", { name: "Model scores" }).innerText(), scoresText);
+  assert.equal(await page.getByRole("region", { name: "Forecast method scores" }).innerText(), scoresText);
   await page.screenshot({ path: `${output}/chart-step.png`, fullPage: true });
   await chartType.selectOption("candlestick");
   await page.locator(".forecast-candle").first().waitFor();
@@ -531,19 +531,19 @@ try {
   assert.deepEqual(
     pastTooltip.sort((a, b) => a.name.localeCompare(b.name)),
     [
-      { name: "Actual", value: "10" },
-      { name: "Predicted (XGBoost)", value: "9" },
+      { name: "Estimated sales (XGBoost)", value: "9" },
+      { name: "Recorded sales", value: "10" },
     ],
   );
   await hoverForecastCandle(page, "last");
   assert.deepEqual(await forecastTooltipRows(page, date(29)), [
-    { name: "Predicted (XGBoost)", value: "9" },
+    { name: "Estimated sales (XGBoost)", value: "9" },
   ]);
   await page.screenshot({ path: `${output}/chart-candlestick.png`, fullPage: true });
   await page.getByRole("checkbox", { name: "Compare forecasting methods", exact: true }).check();
   await page.waitForFunction(() => document.querySelectorAll(".recharts-line-curve").length === 4);
   await inspectForecastCandles(page);
-  assert.equal(await page.getByRole("region", { name: "Model scores" }).innerText(), scoresText);
+  assert.equal(await page.getByRole("region", { name: "Forecast method scores" }).innerText(), scoresText);
   await page.screenshot({ path: `${output}/chart-candlestick-comparison.png`, fullPage: true });
   await page.getByRole("checkbox", { name: "Compare forecasting methods", exact: true }).uncheck();
   await page.reload({ waitUntil: "networkidle" });
@@ -573,10 +573,10 @@ try {
   await chartType.selectOption("line");
   await page.waitForFunction(() => document.querySelectorAll(".recharts-line-curve").length === 2);
   const restoredLine = await page
-    .locator('.recharts-line-curve[name="Predicted (XGBoost)"]')
+    .locator('.recharts-line-curve[name="Estimated sales (XGBoost)"]')
     .getAttribute("d");
   assert.equal((restoredLine.match(/[ML]/g) ?? []).length, 60);
-  assert.equal(await page.getByRole("region", { name: "Model scores" }).innerText(), scoresText);
+  assert.equal(await page.getByRole("region", { name: "Forecast method scores" }).innerText(), scoresText);
   passed(
     "Candlestick and Step preserve actual/forecast quantities, omit future actuals, fit end markers and share the Line legend. Model comparison and per-account preferences remain available without changing scores or horizon.",
   );
@@ -660,14 +660,14 @@ try {
   await page.getByRole("heading", { name: "Chart options", exact: true }).waitFor();
   assert.equal(await page.locator("#forecast-horizon").count(), 0);
   assert.equal(await page.locator("#forecast-grain").inputValue(), "monthly");
-  await page.getByText("Partial periods are incomplete", { exact: false }).waitFor();
+  await page.getByText("The first or last week or month may be incomplete", { exact: false }).waitFor();
   await page.screenshot({ path: `${output}/monthly-persisted.png`, fullPage: true });
   await page.locator("#forecast-grain").selectOption("daily");
   const savedPath = await page
-    .locator('.recharts-line-curve[name="Predicted (XGBoost)"]')
+    .locator('.recharts-line-curve[name="Estimated sales (XGBoost)"]')
     .getAttribute("d");
   assert.equal((savedPath.match(/[ML]/g) ?? []).length, 60);
-  assert.equal(await page.getByRole("region", { name: "Model scores" }).innerText(), scoresText);
+  assert.equal(await page.getByRole("region", { name: "Forecast method scores" }).innerText(), scoresText);
   passed(
     "Monthly view persists; obsolete 14-day preferences cannot hide any saved predictions or change model scores.",
   );
@@ -676,16 +676,16 @@ try {
   await page.screenshot({ path: `${output}/chart-options.png`, fullPage: true });
   passed("Compare forecasting methods shows all three methods without changing scores or saving settings.");
   await page.getByRole("checkbox", { name: "Compare forecasting methods", exact: true }).uncheck();
-  await page.getByText("Predicted (XGBoost)", { exact: true }).waitFor();
+  await page.getByText("Estimated sales (XGBoost)", { exact: true }).waitFor();
   await page.waitForFunction(() => document.querySelectorAll(".recharts-line-curve").length === 2);
   assert.equal(await page.locator(".recharts-line-curve").count(), 2);
   const selectedPath = await page.locator(".recharts-line-curve").first().getAttribute("d");
   assert(selectedPath?.includes("L"));
   passed("Disabling comparison keeps Actual and the chosen XGBoost prediction visible.");
   await page.locator("#forecast-grain").selectOption("weekly");
-  await page.getByText("Partial periods are incomplete", { exact: false }).waitFor();
+  await page.getByText("The first or last week or month may be incomplete", { exact: false }).waitFor();
   assert.equal(await page.locator(".recharts-line-curve").count(), 2);
-  const actualWeekly = await page.locator('.recharts-line-curve[name="Actual"]').getAttribute("d");
+  const actualWeekly = await page.locator('.recharts-line-curve[name="Recorded sales"]').getAttribute("d");
   const weeklyY = [...actualWeekly.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((match) => match[1]);
   assert(
     new Set(weeklyY).size > 1,
@@ -695,7 +695,7 @@ try {
   passed("Weekly view preserves both series and explains partial weeks.");
   await page.getByRole("button", { name: "Synthetic forecast product", exact: true }).click();
   await page.getByRole("option", { name: "Synthetic baseline product", exact: true }).click();
-  await page.getByText("Predicted (Moving Average)", { exact: true }).waitFor();
+  await page.getByText("Estimated sales (Moving Average)", { exact: true }).waitFor();
   assert.equal(await page.locator(".recharts-line-curve").count(), 2);
   passed("Switching to a baseline product uses its Moving Average and retains actual sales.");
   await page.locator("#forecast-grain").selectOption("daily");
@@ -705,12 +705,12 @@ try {
   await inspectForecastCandles(page, 8, false, "390px");
   await chartType.selectOption("step");
   assert.deepEqual(await forecastLegend(page), [
-    { text: "Actual", icons: ["line", "circle"] },
-    { text: "Predicted (Moving Average)", icons: ["line", "circle"] },
+    { text: "Recorded sales", icons: ["line", "circle"] },
+    { text: "Estimated sales (Moving Average)", icons: ["line", "circle"] },
   ]);
   await chartType.selectOption("area");
   await page
-    .locator('.recharts-area-curve[name="Predicted (Moving Average)"]')
+    .locator('.recharts-area-curve[name="Estimated sales (Moving Average)"]')
     .waitFor({ state: "attached" });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await chartType.selectOption("line");
@@ -741,7 +741,7 @@ try {
     .waitFor();
   assert.equal(archiveReads, 2);
   const path = await page
-    .locator('.recharts-line-curve[name="Predicted (XGBoost)"]')
+    .locator('.recharts-line-curve[name="Estimated sales (XGBoost)"]')
     .getAttribute("d");
   assert.equal(
     (path.match(/M/g) ?? []).length,
@@ -753,7 +753,7 @@ try {
     60,
     "Every plotted quantity must come from a test or saved forecast date.",
   );
-  assert.equal(await page.getByRole("region", { name: "Model scores" }).innerText(), scoresText);
+  assert.equal(await page.getByRole("region", { name: "Forecast method scores" }).innerText(), scoresText);
   await page.getByText("Expected daily sales: 9.0 piece", { exact: true }).waitFor();
   await page.screenshot({ path: `${output}/restored-history.png`, fullPage: true });
   passed(
@@ -765,7 +765,7 @@ try {
     .getByText("Includes earlier saved forecasts.", { exact: true })
     .waitFor();
   await page.getByText("Expected daily sales: 8.0 piece", { exact: true }).waitFor();
-  await page.getByText("Predicted (Moving Average)", { exact: true }).waitFor();
+  await page.getByText("Estimated sales (Moving Average)", { exact: true }).waitFor();
   assert.equal(archiveReads, 2, "Switching products reuses the same run's history.");
   await page.getByRole("checkbox", { name: "Compare forecasting methods", exact: true }).check();
   await page.locator('.recharts-line-curve[name="Moving Average"]').waitFor({ state: "attached" });

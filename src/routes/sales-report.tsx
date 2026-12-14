@@ -1,12 +1,15 @@
 import { PaginatedList } from "@/components/paginated-list";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   CalendarDays,
   CalendarRange,
   ChevronDown,
+  Download,
   FileText,
   Package2,
+  Printer,
   ReceiptText,
   Search,
   TrendingUp,
@@ -21,13 +24,16 @@ import { Select } from "@/components/ui/select";
 import { SalesReportChart } from "@/components/sales-report-chart";
 import { ReportForecastPanels } from "@/components/report-forecast-panels";
 import { RestockingSummary } from "@/components/restocking-summary";
+import { ReportList } from "@/components/report-list";
 import type { ReportModel } from "@/lib/sales-forecast";
-import type { SalesReportChartType, SalesView } from "@/lib/sales-report-chart";
+import type { SalesReportChartType } from "@/lib/sales-report-chart";
 import { useAppStore } from "@/lib/store";
 import { useForecast } from "@/components/forecast-context";
 import { summarizeDailySales } from "@/lib/daily-sales";
 import { businessDateISO } from "@/lib/dates";
 import { peso, quantity, num } from "@/lib/format";
+import { downloadCsv } from "@/lib/report-download";
+import "./sales-report-print.css";
 
 export const Route = createFileRoute("/sales-report")({ component: SalesReportPage });
 
@@ -37,11 +43,28 @@ function validReportDate(value: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+type DatePreset = "all" | "today" | "week" | "month" | "custom";
+
+function reportDateLabel(value: string) {
+  if (!validReportDate(value)) return value || "Choose a date";
+  return new Intl.DateTimeFormat("en-PH", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T12:00:00Z`));
+}
+
 function SalesReportPage() {
   const products = useAppStore((state) => state.products);
   const sales = useAppStore((state) => state.sales);
   const movements = useAppStore((state) => state.inventoryMovements);
   const timezone = useAppStore((state) => state.settings.timezone);
+  const storeName = useAppStore((state) => state.settings.storeName);
+  const dataMode = useAppStore((state) => state.dataMode);
+  const dataOrigin = useAppStore((state) => state.dataOrigin);
+  const salesWarning = useAppStore((state) => state.importRefreshWarning);
+  const sampleData = dataMode === "browser-demo" || dataOrigin === "demo";
   const today = businessDateISO(timezone);
   const { result: forecastResult } = useForecast();
   const dates = useMemo(
@@ -57,27 +80,53 @@ function SalesReportPage() {
     [sales, movements, today],
   );
   const [dateMode, setDateMode] = useState<"day" | "range">("range");
+  const [datePreset, setDatePreset] = useState<DatePreset>("all");
   const [dayDraft, setDayDraft] = useState<string | null>(null);
   const [fromDraft, setFromDraft] = useState<string | null>(null);
   const [toDraft, setToDraft] = useState<string | null>(null);
   const selectedDay = dayDraft ?? today;
   const rangeFrom = fromDraft ?? dates[0] ?? today;
   const rangeTo = toDraft ?? today;
-  const from = dateMode === "day" ? selectedDay : rangeFrom;
-  const to = dateMode === "day" ? selectedDay : rangeTo;
+  const weekStart = new Date(`${today}T12:00:00Z`);
+  weekStart.setUTCDate(weekStart.getUTCDate() - 6);
+  const from =
+    datePreset === "today"
+      ? today
+      : datePreset === "week"
+        ? weekStart.toISOString().slice(0, 10)
+        : datePreset === "month"
+          ? `${today.slice(0, 7)}-01`
+          : datePreset === "all"
+            ? dates[0] ?? today
+            : dateMode === "day" ? selectedDay : rangeFrom;
+  const to = datePreset === "custom" ? (dateMode === "day" ? selectedDay : rangeTo) : today;
   const [productId, setProductId] = useState("all");
-  const [view, setView] = useState<SalesView>("quantity");
+  const [category, setCategory] = useState("all");
   const [unit, setUnit] = useState("all");
   const [model, setModel] = useState<ReportModel>("operating");
   const [chartType, setChartType] = useState<SalesReportChartType>("bar");
+  const [showForecasts, setShowForecasts] = useState(false);
+  const [generatedAt, setGeneratedAt] = useState(() => new Date().toISOString());
+  const categories = [...new Set(products.map((product) => product.category))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const availableProducts = products.filter(
+    (product) =>
+      (category === "all" || product.category === category) &&
+      (unit === "all" || product.unit === unit),
+  );
   const selectedProductIds = useMemo(() => {
-    const active = products.filter((product) => unit === "all" || product.unit === unit);
+    const matching = products.filter(
+      (product) =>
+        (unit === "all" || product.unit === unit) &&
+        (category === "all" || product.category === category),
+    );
     return new Set(
-      active
+      matching
         .filter((product) => productId === "all" || product.id === productId)
         .map((product) => product.id),
     );
-  }, [products, productId, unit]);
+  }, [products, productId, unit, category]);
   const filteredSales = useMemo(
     () => sales.filter((sale) => selectedProductIds.has(sale.productId)),
     [sales, selectedProductIds],
@@ -86,10 +135,8 @@ function SalesReportPage() {
     () => summarizeDailySales(filteredSales, products, from, to),
     [filteredSales, products, from, to],
   );
-  const productRanking = [...summary.products].sort((a, b) =>
-    view === "revenue"
-      ? (b.totalAmount ?? -1) - (a.totalAmount ?? -1)
-      : a.unit.localeCompare(b.unit) || b.quantity - a.quantity,
+  const productRanking = [...summary.products].sort(
+    (a, b) => a.unit.localeCompare(b.unit) || b.quantity - a.quantity,
   );
   const selectedProducts = products.filter((product) => selectedProductIds.has(product.id));
   const recordedRevenue = summary.recordCount === 0 ? 0 : summary.totalAmount;
@@ -100,10 +147,64 @@ function SalesReportPage() {
         ? `Incomplete: ${summary.unpricedCount} ${summary.unpricedCount === 1 ? "sale has" : "sales have"} no saved selling price`
         : "Based on selling prices saved with each sale";
   const validRange = validReportDate(from) && validReportDate(to) && from <= to && to <= today;
+  const categoryLabel = category === "all" ? "All categories" : category || "No category";
+  const productLabel = productId === "all"
+    ? "All products"
+    : products.find((product) => product.id === productId)?.name ?? "Product no longer available";
+  const unitLabel = unit === "all" ? "All counting units" : unit;
+  const scopeLabel = `${categoryLabel} · ${productLabel} · ${unitLabel}`;
+  const generatedLabel = new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: timezone,
+  }).format(new Date(generatedAt));
+
+  useEffect(() => {
+    const previous = document.body.getAttribute("data-sales-report");
+    document.body.setAttribute("data-sales-report", "true");
+    const beforePrint = () => flushSync(() => setGeneratedAt(new Date().toISOString()));
+    window.addEventListener("beforeprint", beforePrint);
+    return () => {
+      window.removeEventListener("beforeprint", beforePrint);
+      if (previous == null) document.body.removeAttribute("data-sales-report");
+      else document.body.setAttribute("data-sales-report", previous);
+    };
+  }, []);
+
+  function resetFilters() {
+    setDatePreset("all");
+    setDateMode("range");
+    setDayDraft(null);
+    setFromDraft(null);
+    setToDraft(null);
+    setCategory("all");
+    setProductId("all");
+    setUnit("all");
+    setChartType("bar");
+    setModel("operating");
+    setShowForecasts(false);
+  }
+
+  function exportProducts() {
+    if (!validRange || !productRanking.length || salesWarning) return;
+    const exportedAt = new Date().toISOString();
+    downloadCsv(`stockcast-sales-summary-${from}-to-${to}.csv`, [
+      "Store Name", "Report Start Date", "Report End Date", "Category Filter", "Product Filter",
+      "Counting Unit Filter", "Data Type", "Generated At (UTC)", "SKU", "Product Name", "Category",
+      "Product Status", "Counting Unit", "Quantity Sold", "Sales Amount (PHP, Saved Prices Only)",
+      "Sales Records", "Sales Records Without a Saved Price", "Sales Amount Status",
+    ], productRanking.map((row) => [
+      storeName, from, to, categoryLabel, productLabel, unitLabel, sampleData ? "Sample data" : "Store records", exportedAt,
+      row.sku, row.name, products.find((product) => product.id === row.productId)?.category ?? "",
+      row.isActive ? "Active" : "Inactive", row.unit, row.quantity, row.totalAmount, row.recordCount,
+      row.unpricedCount, row.totalAmount == null ? "Unavailable: no saved prices"
+        : row.unpricedCount ? "Incomplete: some sales have no saved price" : "Complete",
+    ]));
+  }
 
   return (
-    <div className="page-enter mx-auto flex max-w-6xl flex-col gap-6">
-      <header className="relative overflow-hidden motorshop-panel rounded-3xl bg-ink px-5 py-6 text-primary-foreground sm:px-7 sm:py-7">
+    <div className="sales-report page-enter mx-auto flex max-w-6xl flex-col gap-6">
+      <header className="report-title relative overflow-hidden motorshop-panel rounded-3xl bg-ink px-5 py-6 text-primary-foreground sm:px-7 sm:py-7">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -right-12 size-72 rounded-full border border-white/10"
@@ -111,31 +212,30 @@ function SalesReportPage() {
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
             <p className="mb-3 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/90 uppercase">
-              <FileText className="size-4" aria-hidden="true" /> Owner report
+              <FileText className="size-4" aria-hidden="true" /> {storeName}
             </p>
             <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">
               Sales report
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-white/90">
-              See sales revenue, restocking costs, and the amount after restocking, by date and
-              product.
+              See how much you sold, the money from those sales, and your restocking costs.
             </p>
           </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/90">
             <CalendarDays className="size-4" aria-hidden="true" />
-            {dateMode === "day" ? "Single day report" : "Date range report"}
+            {from === to ? "One-day report" : "Report by date"}
           </span>
         </div>
       </header>
 
-      <Card className="relative z-30">
+      <Card className="report-screen-only relative z-30">
         <CardHeader className="gap-4 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 space-y-1.5">
             <CardTitle className="flex items-center gap-2">
               <CalendarRange className="size-5 text-primary" aria-hidden="true" /> Report filters
             </CardTitle>
             <CardDescription className="text-xs leading-relaxed">
-              Choose one day or a date range.
+              Choose which dates and products to include. Results update as you choose.
             </CardDescription>
           </div>
           <div
@@ -149,7 +249,11 @@ function SalesReportPage() {
               variant={dateMode === "day" ? "default" : "outline"}
               className="rounded-lg px-3 text-xs"
               aria-pressed={dateMode === "day"}
-              onClick={() => setDateMode("day")}
+              onClick={() => {
+                setDayDraft(to);
+                setDateMode("day");
+                setDatePreset("custom");
+              }}
             >
               Single day
             </Button>
@@ -159,15 +263,45 @@ function SalesReportPage() {
               variant={dateMode === "range" ? "default" : "outline"}
               className="rounded-lg px-3 text-xs"
               aria-pressed={dateMode === "range"}
-              onClick={() => setDateMode("range")}
+              onClick={() => {
+                setFromDraft(from);
+                setToDraft(to);
+                setDateMode("range");
+                setDatePreset("custom");
+              }}
             >
               Date range
             </Button>
           </div>
         </CardHeader>
         <CardContent
-          className={`relative z-50 grid gap-4 border-t border-border/70 pt-4 sm:grid-cols-2 ${dateMode === "range" ? "lg:grid-cols-3" : ""}`}
+          className="relative z-50 grid gap-4 border-t border-border/70 pt-4 sm:grid-cols-2 lg:grid-cols-3"
         >
+          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3" role="group" aria-label="Quick date choices">
+            {([
+              ["all", "All dates"], ["today", "Today"], ["week", "Last 7 days"],
+              ["month", "This month"], ["custom", "Custom dates"],
+            ] as const).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={datePreset === value ? "default" : "outline"}
+                aria-pressed={datePreset === value}
+                onClick={() => {
+                  if (value === "custom") {
+                    setFromDraft(from);
+                    setToDraft(to);
+                  }
+                  setDatePreset(value);
+                  setDateMode("range");
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+            <Button type="button" size="sm" variant="outline" onClick={resetFilters}>Reset filters</Button>
+          </div>
           {dateMode === "day" ? (
             <div className="grid gap-1.5">
               <Label htmlFor="report-date">Report date</Label>
@@ -177,44 +311,61 @@ function SalesReportPage() {
                 min="0001-01-01"
                 max={today}
                 value={selectedDay}
-                onChange={(event) => setDayDraft(event.target.value)}
+                onChange={(event) => {
+                  setDayDraft(event.target.value);
+                  setDatePreset("custom");
+                }}
               />
             </div>
           ) : (
             <>
               <div className="grid gap-1.5">
-                <Label htmlFor="report-from">From</Label>
+                <Label htmlFor="report-from">Start date</Label>
                 <Input
                   id="report-from"
                   type="date"
                   min="0001-01-01"
                   max={today}
-                  value={rangeFrom}
-                  onChange={(event) => setFromDraft(event.target.value)}
+                  value={from}
+                  onChange={(event) => {
+                    setFromDraft(event.target.value);
+                    setToDraft(to);
+                    setDatePreset("custom");
+                  }}
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="report-to">To</Label>
+                <Label htmlFor="report-to">End date</Label>
                 <Input
                   id="report-to"
                   type="date"
                   min="0001-01-01"
                   max={today}
-                  value={rangeTo}
-                  onChange={(event) => setToDraft(event.target.value)}
+                  value={to}
+                  onChange={(event) => {
+                    setToDraft(event.target.value);
+                    setFromDraft(from);
+                    setDatePreset("custom");
+                  }}
                 />
               </div>
             </>
           )}
           <div className="grid gap-1.5">
-            <Label htmlFor="report-view">View</Label>
+            <Label htmlFor="report-category">Category</Label>
             <Select
-              id="report-view"
-              value={view}
-              onChange={(event) => setView(event.target.value as SalesView)}
+              id="report-category"
+              value={category}
+              onChange={(event) => {
+                const next = event.target.value;
+                setCategory(next);
+                if (next !== "all" && products.find((product) => product.id === productId)?.category !== next) {
+                  setProductId("all");
+                }
+              }}
             >
-              <option value="quantity">Quantity</option>
-              <option value="revenue">Revenue</option>
+              <option value="all">All categories</option>
+              {categories.map((item) => <option key={item} value={item}>{item || "No category"}</option>)}
             </Select>
           </div>
           <div className="grid gap-1.5">
@@ -244,7 +395,7 @@ function SalesReportPage() {
           <div className="grid gap-1.5">
             <Label htmlFor="report-product">Product</Label>
             <ProductPicker
-              products={products}
+              products={availableProducts}
               selectedId={productId}
               onChange={(id) => {
                 setProductId(id);
@@ -252,8 +403,43 @@ function SalesReportPage() {
                 if (product) setUnit(product.unit);
               }}
             />
-            <p className="text-xs text-muted">Choosing a product also selects its unit.</p>
+            <p className="text-xs text-muted">
+              Products match the category and unit above. Inactive products remain available for past reports.
+            </p>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-3 pt-6">
+          <p className="font-medium">
+            {validRange
+              ? `${reportDateLabel(from)}${from === to ? "" : ` to ${reportDateLabel(to)}`}`
+              : "Choose valid report dates"}
+          </p>
+          <p className="text-sm text-muted">{scopeLabel}</p>
+          <p className="text-xs text-muted">
+            Dates use {timezone}. Chart and product order: quantity sold.
+          </p>
+          {sampleData && <p className="text-sm font-medium">Sample data — these are demonstration records.</p>}
+          {salesWarning && (
+            <p role="alert" className="text-sm text-danger">
+              Sales may be out of date. Refresh the saved sales before downloading or printing this report.
+            </p>
+          )}
+          <p className="report-print-only text-xs">Generated {generatedLabel} ({timezone}).</p>
+          <div className="report-screen-only flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={!validRange || !productRanking.length || Boolean(salesWarning)} onClick={exportProducts}>
+              <Download className="size-4" aria-hidden="true" /> Download product summary (CSV)
+            </Button>
+            <Button type="button" variant="outline" disabled={!validRange || Boolean(salesWarning)} onClick={() => window.print()}>
+              <Printer className="size-4" aria-hidden="true" /> Print / Save as PDF
+            </Button>
+          </div>
+          <p className="report-screen-only text-xs text-muted">
+            The CSV includes every matching product in the table. Print includes all report rows,
+            including forecasts if you choose to show them. Choose Save as PDF in your browser's print window.
+          </p>
         </CardContent>
       </Card>
 
@@ -269,30 +455,28 @@ function SalesReportPage() {
         <>
           <section aria-label="Sales summary" className="grid auto-rows-fr gap-3 sm:grid-cols-3">
             <Summary
-              label={view === "quantity" ? "Units sold" : "Revenue"}
+              label="Quantity sold"
               icon={Package2}
-              note={view === "quantity" ? "Each unit is counted separately" : revenueNote}
-              totals={view === "quantity" ? summary.totals : undefined}
-              value={view === "revenue" ? peso(recordedRevenue) : undefined}
+              note="Each unit is counted separately"
+              totals={summary.totals}
             />
             <Summary
-              label={view === "quantity" ? "Revenue" : "Units sold"}
+              label="Sales amount"
               icon={Wallet}
-              totals={view === "revenue" ? summary.totals : undefined}
-              value={view === "quantity" ? peso(recordedRevenue) : undefined}
-              note={view === "quantity" ? revenueNote : "Each unit is counted separately"}
+              value={peso(recordedRevenue)}
+              note={revenueNote}
             />
             <Summary
               label="Sales records"
               icon={ReceiptText}
               value={num(summary.recordCount)}
-              note="Number of saved sales entries, not the number of customers"
+              note="How many sales records were saved. One customer can have several records."
             />
           </section>
 
           <RestockingSummary sales={summary} productIds={selectedProductIds} from={from} to={to} />
 
-          <Card>
+          <Card className="report-chart">
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-1.5">
                 <CardTitle className="flex items-center gap-2">
@@ -301,15 +485,11 @@ function SalesReportPage() {
                 </CardTitle>
                 <CardDescription>
                   {chartType === "pie"
-                    ? view === "revenue"
-                      ? "Each product’s share of revenue from saved prices."
-                      : "Each product’s share of quantities sold. Choose one unit to compare products."
-                    : view === "revenue"
-                      ? `Daily revenue. ${revenueNote}.`
-                      : "Quantity sold each day. Different units are shown separately."}
+                    ? "Each product’s share of quantities sold. Choose one unit to compare products."
+                    : "Quantity sold each day. Different units are shown separately."}
                 </CardDescription>
               </div>
-              <div className="grid w-full gap-1.5 sm:w-44 sm:shrink-0">
+              <div className="report-screen-only grid w-full gap-1.5 sm:w-44 sm:shrink-0">
                 <Label htmlFor="report-chart-type">Chart type</Label>
                 <Select
                   id="report-chart-type"
@@ -324,47 +504,34 @@ function SalesReportPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {view === "revenue" && <p className="mb-3 text-xs text-muted">{revenueNote}</p>}
               <SalesReportChart
                 rows={summary.rows}
                 products={summary.products}
                 chartType={chartType}
-                view={view}
+                view="quantity"
               />
             </CardContent>
           </Card>
 
-          <ReportForecastPanels
-            products={selectedProducts}
-            result={forecastResult}
-            today={today}
-            from={from}
-            to={to}
-            model={model}
-            onModelChange={setModel}
-          />
-
           <Card>
             <CardHeader>
-              <CardTitle>Product performance</CardTitle>
+              <CardTitle>Sales by product</CardTitle>
               <CardDescription>
-                {view === "revenue"
-                  ? "Ranked by saved revenue."
-                  : "Products with the most sales, grouped by unit."}{" "}
+                Products with the most sales, grouped by unit.{" "}
                 {revenueNote}.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <PaginatedList
+              <ReportList
                 items={productRanking}
-                resetKey={JSON.stringify([from, to, productId, unit, view])}
+                resetKey={JSON.stringify([from, to, category, productId, unit])}
                 itemLabel="products"
               >
                 {(pageItems) => (
                   <div className="record-scroll" tabIndex={0}>
                     {productRanking.length ? (
                       <table
-                        aria-label="Product performance"
+                        aria-label="Sales by product"
                         className="w-full min-w-[42rem] table-fixed text-left text-sm"
                       >
                         <colgroup>
@@ -382,10 +549,10 @@ function SalesReportPage() {
                               Quantity sold
                             </th>
                             <th scope="col" className="px-4 py-3 text-center font-medium">
-                              Revenue
+                              Sales amount
                             </th>
                             <th scope="col" className="px-4 py-3 text-center font-medium">
-                              Sales entries
+                              Sales records
                             </th>
                           </tr>
                         </thead>
@@ -422,13 +589,52 @@ function SalesReportPage() {
                     )}
                   </div>
                 )}
-              </PaginatedList>
+              </ReportList>
             </CardContent>
           </Card>
 
           <p className="text-xs text-muted">
             Only recorded sales are included. Missing records do not mean zero sales.
           </p>
+
+          <section className="space-y-4" aria-label="Forecast comparison and estimates">
+            <Card>
+              <CardHeader>
+                <CardTitle>Forecasts and future estimates</CardTitle>
+                <CardDescription>
+                  Optional: compare past estimates with saved sales, or view possible future sales amounts.
+                  Future estimates have their own dates and are separate from the recorded totals above.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="report-screen-only"
+                  aria-expanded={showForecasts}
+                  aria-controls={showForecasts ? "report-forecast-details" : undefined}
+                  onClick={() => setShowForecasts((value) => !value)}
+                >
+                  {showForecasts ? "Hide forecasts and estimates" : "Show forecasts and estimates"}
+                </Button>
+                {!showForecasts && <p className="report-print-only text-sm">Forecasts were not included in this report.</p>}
+              </CardContent>
+            </Card>
+            {showForecasts && (
+              <div id="report-forecast-details" className="space-y-4">
+                <ReportForecastPanels
+                  products={selectedProducts}
+                  result={forecastResult}
+                  today={today}
+                  from={from}
+                  to={to}
+                  model={model}
+                  onModelChange={setModel}
+                  browserDemo={dataMode === "browser-demo"}
+                />
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>
@@ -536,7 +742,7 @@ function ProductPicker({
             <Input
               autoFocus
               aria-label="Search products in dropdown"
-              placeholder="Search name or SKU"
+              placeholder="Search product name or code (SKU)"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className="pl-9"

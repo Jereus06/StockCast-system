@@ -202,7 +202,7 @@ export function SaleProductPicker({
                 aria-controls={listId}
                 aria-activedescendant={activeOptionId}
                 aria-describedby={statusId}
-                placeholder="Search product name or SKU"
+                placeholder="Search product name or code (SKU)"
                 autoComplete="off"
                 value={query}
                 className="bg-surface pl-9 text-base sm:text-sm"

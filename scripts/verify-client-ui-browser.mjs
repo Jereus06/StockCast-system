@@ -385,7 +385,7 @@ try {
   });
 
   await page.getByRole("link", { name: "Restock", exact: true }).click();
-  await page.getByRole("heading", { name: "Restocking recommendations", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Restock suggestions", exact: true }).waitFor();
   const orderGroup = page.getByRole("button", { name: "Order now", exact: true });
   assert.equal(await orderGroup.getAttribute("aria-expanded"), "false");
   await orderGroup.click();
@@ -396,7 +396,7 @@ try {
   await details.waitFor();
   assert.equal(await details.evaluate((element) => element.open), false);
   for (const label of [
-    "Stock on hand",
+    "In stock now",
     "Expected daily sales",
     "Order when stock reaches",
     "Days stock may last",
@@ -449,7 +449,7 @@ try {
   await rankedCard.getByText("Refresh needed", { exact: true }).waitFor();
   stage = "expired";
   revision++;
-  await rankedCard.getByText("Expired forecast", { exact: true }).waitFor();
+  await rankedCard.getByText("Forecast period ended", { exact: true }).waitFor();
   assert.equal(
     await rankedCard.getByText(/Synthetic expired forecast: refresh before ordering/).isVisible(),
     true,
@@ -530,7 +530,7 @@ try {
   completedGeneration = 3;
   stage = "completed-3";
   revision++;
-  const maWindow = page.getByLabel("Moving Average window (days)", { exact: true });
+  const maWindow = page.getByLabel("Days used for the Moving Average", { exact: true });
   assert.equal(await maWindow.inputValue(), "7");
   await maWindow.selectOption("14");
   await page
@@ -627,7 +627,7 @@ try {
   await page.getByRole("link", { name: "Inventory", exact: true }).click();
   await page.getByRole("tab", { name: "Account & settings", exact: true }).click();
   assert.equal(
-    await page.getByLabel("Moving Average window (days)", { exact: true }).inputValue(),
+    await page.getByLabel("Days used for the Moving Average", { exact: true }).inputValue(),
     "14",
   );
   assert.ok(

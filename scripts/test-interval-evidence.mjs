@@ -89,14 +89,14 @@ const renderEvidence = (value, mode = "api", extra = {}) =>
 test("available intervals show saved calibration evidence and measured coverage with limits", () => {
   const html = renderEvidence(forecast());
   for (const expected of [
-    "Forecast range available",
-    "10 sales records",
+    "Estimated sales range available",
+    "10 days",
     "2026-08-21 to 2026-08-30",
     "80% target",
-    "75.0% of actual sales inside the bounds",
-    "20 tested sales records",
+    "75.0% of tested days had sales inside the range",
+    "20 tested days",
     "Future sales may fall outside this range",
-    "Sales during stockouts may understate demand",
+    "When a product runs out, recorded sales may be lower than what customers wanted to buy",
   ])
     assert.ok(html.includes(expected), expected);
   assert.doesNotMatch(
@@ -118,13 +118,13 @@ test("insufficient calibration remains explicitly unavailable without inventing 
   );
   for (const expected of [
     "Not enough records to estimate a range",
-    "0 sales records",
+    "0 days",
     "at least 10 required",
     "Dates unavailable",
     "Target not saved",
-    "Past test coverage",
+    "Tested days with sales inside the range",
     "Not available",
-    "record count unavailable",
+    "number of tested days unavailable",
   ])
     assert.ok(html.includes(expected), expected);
   assert.doesNotMatch(html, /80% target|interval available/);
@@ -132,9 +132,9 @@ test("insufficient calibration remains explicitly unavailable without inventing 
 
 test("legacy bounds do not establish calibration when metadata is missing", () => {
   const html = renderEvidence(forecast({ interval: undefined }));
-  assert.match(html, /Forecast range could not be checked/);
+  assert.match(html, /The estimated sales range could not be checked/);
   assert.match(html, /This range has not been checked against past sales/);
-  assert.doesNotMatch(html, /Validation-calibrated|80% target|10 sales records/);
+  assert.doesNotMatch(html, /Validation-calibrated|80% target|10 days/);
   assert.doesNotMatch(html, /Calibration uses separate late-validation/);
 });
 
@@ -148,8 +148,8 @@ test("unfamiliar saved protocols do not inherit the current calibration method o
       },
     }),
   );
-  assert.match(html, /Forecast range unavailable/);
-  assert.match(html, /Range accuracy could not be verified/);
+  assert.match(html, /Estimated sales range unavailable/);
+  assert.match(html, /The range has not been confirmed as accurate/);
   assert.doesNotMatch(
     html,
     /Calibration uses separate late-validation|at least 10 required|80% target/,
@@ -158,7 +158,7 @@ test("unfamiliar saved protocols do not inherit the current calibration method o
 
 test("baseline forecasts distinguish missing intervals from missing point forecasts", () => {
   const html = renderEvidence(forecast({ trainedWithMl: false, interval: undefined }));
-  assert.match(html, /Forecast range unavailable/);
+  assert.match(html, /Estimated sales range unavailable/);
   assert.match(html, /A sales estimate may be available even when a range is unavailable/);
 });
 
@@ -166,10 +166,10 @@ test("expired future intervals retain archived calibration evidence", () => {
   const html = renderEvidence(forecast({ forecastExpired: true, future: [] }), "api", {
     forecastThrough: "2026-10-02",
   });
-  assert.match(html, /Forecast range expired/);
+  assert.match(html, /The estimated range covers dates that have ended/);
   assert.match(html, /ended on 2026-10-02/);
-  assert.match(html, /10 sales records/);
-  assert.match(html, /75\.0% of actual sales inside the bounds/);
+  assert.match(html, /10 days/);
+  assert.match(html, /75\.0% of tested days had sales inside the range/);
   assert.match(html, /To update it, refresh forecasts\./);
 });
 
@@ -184,15 +184,15 @@ test("expired intervals use enabled staff schedule advice while keeping archived
   });
   assert.match(html, /To update it, wait for the daily automatic refresh\./);
   assert.match(html, /ended on 2026-10-02/);
-  assert.match(html, /10 sales records/);
-  assert.match(html, /75\.0% of actual sales inside the bounds/);
+  assert.match(html, /10 days/);
+  assert.match(html, /75\.0% of tested days had sales inside the range/);
   assert.doesNotMatch(html, /ask the owner|To update it, refresh forecasts/);
 });
 
 test("calibration availability and missing current bounds remain separate", () => {
   assert.equal(
     intervalAvailability(forecast({ future: [] }), "api"),
-    "Current forecast range unavailable",
+    "No estimated sales range for current dates",
   );
   assert.equal(
     intervalAvailability(
@@ -201,15 +201,15 @@ test("calibration availability and missing current bounds remain separate", () =
       }),
       "api",
     ),
-    "Saved forecast range available",
+    "Saved estimated sales range available",
   );
 });
 
 test("browser bands stay illustrative even if a fixture has saved calibration metadata", () => {
   const html = renderEvidence(forecast(), "browser-demo");
-  assert.match(html, /Demo forecast range/);
+  assert.match(html, /Example sales range for demo data/);
   assert.match(html, /Sample range for demonstration; accuracy has not been checked/);
-  assert.doesNotMatch(html, /80% target|10 sales records|75\.0% of actual/);
+  assert.doesNotMatch(html, /80% target|10 days|75\.0% of tested days/);
   assert.equal(
     intervalAvailability(
       forecast({
@@ -218,7 +218,7 @@ test("browser bands stay illustrative even if a fixture has saved calibration me
       }),
       "browser-demo",
     ),
-    "Demo forecast range",
+    "Example sales range for demo data",
   );
 });
 

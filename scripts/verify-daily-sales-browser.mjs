@@ -127,7 +127,7 @@ function dashboard() {
 const table = () => page.getByRole("table", { name: "Products sold", exact: true });
 const selectedDate = () => page.getByLabel("Sales date", { exact: true });
 const panel = () => page.getByRole("tabpanel");
-const search = () => page.getByRole("searchbox", { name: "Search products or SKU", exact: true });
+const search = () => page.getByRole("searchbox", { name: "Search product names or codes", exact: true });
 const productRow = (sku, date = "2026-11-08") =>
   table()
     .getByRole("row")

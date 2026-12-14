@@ -69,7 +69,7 @@ export function RestockingSummary({
   const afterRestocking = complete && exact ? difference / 1e7 : null;
   const unavailableReason = !ready
     ? status === "error"
-      ? "Refresh delivery costs to calculate the deduction."
+      ? "Refresh delivery costs to calculate the amount after restocking."
       : "Loading saved delivery costs…"
     : salesWarning
       ? "Refresh saved sales before calculating this amount."
@@ -77,21 +77,22 @@ export function RestockingSummary({
         ? `Incomplete: ${missing.join("; ")}.`
         : costs.tooLarge || !exact
           ? "The total is too large to display exactly."
-          : "Sales revenue minus the purchase costs of saved deliveries.";
+          : "Sales amount minus the purchase costs of saved deliveries.";
 
   return (
-    <Card aria-label="Restocking deduction">
+    <Card aria-label="Amount after restocking">
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
           <CardTitle>After restocking</CardTitle>
           <CardDescription>
-            Sales revenue − restocking costs. Uses the dates and products selected above.
+            Sales amount − restocking costs. Uses the dates and products selected above.
           </CardDescription>
         </div>
         <Button
           type="button"
           variant="outline"
           size="sm"
+          className="report-screen-only"
           disabled={status === "loading"}
           onClick={() => void refresh().catch(() => {})}
         >
@@ -122,7 +123,7 @@ export function RestockingSummary({
                     : costs.receiptCount === 0
                       ? "No deliveries recorded for these dates and products."
                       : `Saved purchase costs from ${costs.receiptCount} ${costs.receiptCount === 1 ? "delivery" : "deliveries"}.`
-                  : "Waiting for the complete delivery ledger."}
+                  : "Waiting for all delivery records to load."}
               </p>
             </dd>
           </div>
@@ -144,9 +145,9 @@ export function RestockingSummary({
           </div>
         </dl>
         <p className="mt-4 text-xs leading-relaxed text-muted">
-          Costs are deducted when you save a delivery. Reorder suggestions do not deduct anything.
-          This amount is not net profit or cash on hand; other expenses and payment timing are not
-          included.
+          A saved delivery adds its purchase cost to this report. Suggested orders do not add costs.
+          The amount after restocking is not your final profit or the cash you have. It does not
+          include other expenses or when customers and suppliers were paid.
         </p>
       </CardContent>
     </Card>

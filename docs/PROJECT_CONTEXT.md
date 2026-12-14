@@ -4,6 +4,198 @@ CSV importer, account access, and imported-sale deletion source reviewed against
 
 ## Purpose and confirmed research context
 
+### Optional automatic server backups and Windows laptop copies - 2026-12-09
+
+The owner requested automatic backups and chose an online server with a separate
+copy on their laptop. They confirmed the app is not hosted yet; the provider,
+server address, trusted SSH access, and final backup policy remain unconfigured.
+This supersedes the earlier postponement of backup work. No remote service or
+laptop schedule has been activated, and no live business database was backed up,
+restored, or changed during this work.
+
+The optional Compose `backups` profile runs a dedicated PostgreSQL 16 backup
+service. It defaults to a 24-hour interval, 14 retained automatic archives, and
+five-minute failure retries. It catches up on startup using the saved snapshot
+time. Custom-format dumps are checked for archive readability and SHA-256 hashed
+before their manifest is published. A filesystem lock prevents overlapping
+service processes. Failure status and an overdue health check remain visible to
+the installation administrator. Retention touches only this service's automatic
+archive names; the existing manual backup command and older dumps are preserved.
+Server storage is configurable, private, and has no public download endpoint.
+
+`npm run backup:pull` uses a configured SSH alias and strict SFTP host-key checks
+to download the newest complete server snapshot. Downloads are verified before
+atomic publication and never overwrite saved copies. Laptop copies are retained
+without automatic deletion. Status distinguishes actual snapshot age from the
+last download/check; an old snapshot is not made current by downloading it again.
+The optional Windows task installer first checks a real download, then schedules
+hourly checks and a sign-in check using the current user's normal permissions.
+The laptop must be on, signed in, and connected. Missed snapshots are not all
+downloaded; the newest complete one is copied. A lock left after a process crash
+requires review before removal. Status/logs do not deliver push/email alerts.
+
+These are whole-installation PostgreSQL backups, including every store. They are
+administrator operations, not tenant-owner APIs or a second application backend.
+No SQL migrations, application API contracts, forecasting code, or model training
+changed. Private configuration and trained model files still require separate
+protected copies. Docker/SSH access and a private NTFS laptop destination are
+requirements of this implementation; a managed host without those capabilities
+needs a different integration. Setup, restore checks, and limits are documented
+in [Setup and operations](SETUP_AND_OPERATIONS.md#automatic-server-backups-with-a-separate-windows-laptop-copy).
+
+Verification: 12 focused backup/download tests passed, including failure,
+corruption, retention, safe filenames, duplicate transfers, and stale snapshots.
+The real backup image restored expected synthetic records into a separate
+disposable PostgreSQL database; failure preserved the prior archive, and retries
+and retention passed. The disposable database/network were removed. Typecheck,
+production build, and lint passed (the existing three React Refresh warnings).
+PowerShell syntax and diff whitespace were checked. No model training, live
+restoration, real SFTP connection, or Windows scheduled-task registration was
+performed. The new isolated restore verifier is also wired into CI; a hosted CI
+result and deployment-specific recovery drill remain separate checks.
+
+### Restock figures restored and report controls simplified - 2026-12-03
+
+The owner clarified that Expected daily sales, Order when stock reaches, and
+Days stock may last should remain on Restock cards. Those three business figures
+have been restored with their previous availability rules; zero or unavailable
+demand still produces no stock-cover-day estimate. Internal training/test-day
+counts, record counts, and the Forecast details section remain hidden on these
+cards. This supersedes the removal of the three figures in the entry below.
+
+The Sales report's Show first dropdown was removed. Quantity sold and Sales amount
+remain visible together, while the chart and product order retain the original
+quantity-based default. Unused view-selection state and display branches were
+removed. Existing quantities, saved monetary amounts, filters, and exports are
+unchanged. The Overview Open sales report link now uses the existing filled orange
+primary button style rather than outline. Check sales records header text now uses
+the existing light header-description color instead of a dark muted override.
+
+The user guide and affected existing script expectations were updated. Source was
+reviewed only; no tests, typecheck, lint, build, browser checks, or restarts were
+run. Runtime appearance remains unchecked. No new business or database assumptions
+were introduced.
+
+### Focused restock cards and readable help text - 2026-12-03
+
+The owner clarified that ordinary users do not need internal calculation details
+on restock recommendations. Restock cards now focus on product identity, stock
+status, a brief confidence warning when needed, current stock, suggested order
+with its counting unit, and Record delivery. Training/test-day thresholds,
+missing/excluded-day counts, Forecast details, expected daily sales, reorder
+threshold, and stock-cover days are no longer displayed on these cards. Unavailable
+or outdated suggestions still explain the next action in a short sentence.
+Detailed forecast evidence remains on the Forecasts page. Confidence badge
+tooltips use short practical explanations instead of raw model reasons. The
+delivery form shows current stock with its counting unit and omits the calculated
+reorder threshold. Calculations, stored evidence, and transaction rules are unchanged.
+
+Help & feedback and Restock header descriptions no longer override the existing
+light heading text color. The user-guide introduction, desktop topics, and archived
+feedback panel now have opaque reading surfaces so the motorcycle background does
+not sit behind dark text. Formal questionnaire text is unchanged. The user guide
+and affected existing Restock assertions were aligned with the new presentation.
+
+Source was reviewed only. No tests, typecheck, lint, build, browser checks, or
+restarts were run, honoring the owner's instruction. Visual appearance still needs
+checking in the running app; no new database or partner assumptions were introduced.
+
+### Report filters, downloads, printing, and everyday wording - 2026-12-03
+
+The Sales report now offers All dates, Today, Last 7 days, This month, and Custom
+dates, plus category, product, and counting-unit filters and Reset filters. Its
+visible scope names the store, selected dates, filters, business timezone, and
+sample-data status. Recorded sales summaries, restocking costs, the sales chart,
+and Sales by product appear together. Forecast comparison and future estimates
+are optional below them and retain their own dates and price assumptions.
+
+Download product summary (CSV) includes every matching product, with readable
+headings, report dates and filters, generation time in UTC, counting units, saved
+sales amounts, and missing-price counts. Print / Save as PDF uses the browser's
+print window. The print layout hides navigation and controls, includes all rows
+instead of only the current table page, and adds the generation time. Forecasts
+are printed only when shown. Printing and summary download are disabled after a
+known sales refresh failure until the saved records have been reloaded.
+
+Sales history and Stock changes now use their date and search filters for both
+the displayed table and CSV download; Stock changes also applies its change-type
+filter. All matching loaded records are exported across table pages. The existing
+API loaders fetch all pages. CSVs add current product descriptions and counting
+units, store information, and readable source/change labels. These descriptions
+are current catalog details, not historical snapshots. Saved sale prices and
+delivery costs remain unchanged; unknown values stay blank. Failed/loading stock
+records and known stale sales prevent the affected download. The shared
+`src/lib/report-download.ts` writes escaped UTF-8 CSV with headings in the first
+row and protects text cells from being interpreted as spreadsheet formulas.
+
+These two in-app downloads now use the filtered browser records instead of the
+older date-only API export links described below. Direct API exports and their
+optional readable headings remain available with unchanged contracts. The new
+product summary is an additional report download, not a database backup.
+
+Everyday interface wording was simplified across navigation, inventory, sales,
+imports, forecasts, restocking, account controls, messages, and help. Examples:
+Sales ledger becomes Sales history, Stock movements becomes Stock changes, and
+Safety stock becomes Extra stock to keep. Forecast method names remain where
+needed and have short explanations; browser demonstrations are not described as
+verified XGBoost. Known API errors receive clearer frontend messages while their
+codes, statuses, and server rules remain unchanged. Network errors tell users to
+check saved entries before entering them again. Formal questionnaire items and
+thesis wording are unchanged. The user guide and existing label-dependent check
+scripts were aligned with the new interface text.
+
+This work does not change the database design, migrations, transaction rules,
+forecast calculations, or model selection. Missing prices are not treated as
+zero; different counting units remain separate in report totals; After restocking
+remains sales amounts minus saved delivery costs, not net profit. No partner data,
+research results, or backup implementation was added. Backup work is postponed
+at the owner's request.
+
+Source and diffs were reviewed only. The owner's request to skip execution was
+honored: no tests, typecheck, lint, build, browser checks, migrations, restarts, or
+deployment were run. Updated check scripts were not executed. Screen layout,
+CSV downloads, and printing still need runtime checks by the owner. Preferred
+wording and any panel-specific report format remain open to team confirmation.
+
+### Readable CSV export headings - 2026-12-03
+
+The follow-up review covers all six existing user-facing CSV download paths:
+sales, stock movements, data-quality review history, questionnaire responses,
+sales-import error reports, and inventory-import error reports. The two error
+reports share `csvIssueReport` in `src/lib/guided-csv.ts`; their headings now read
+CSV Record Number, Starting File Line, Field with Problem, Original Value (First
+200 Characters), and Problem Description. Internal issue field names also display
+as readable names, such as Quantity Sold, Purchase Cost per Unit, and Source Record
+Key. Unknown field names retain their original text. Source record/line numbers,
+problem messages, existing value shortening, CSV escaping, and formula protection
+remain unchanged. The existing error-report field-label assertion was updated;
+it was not run.
+
+The other in-app downloads are the user manual and thesis strategy Markdown,
+which already contain document titles and section headings. The command-line
+PostgreSQL backup remains a restoration file. No new export feature was added,
+and no document or backup format was changed.
+
+The owner's `backend/app/csv_headers.py` heading map is now connected to sales,
+stock-movement, data-quality review history, and client questionnaire CSV exports.
+The existing download buttons request `readable=true`, producing headings such as
+Sale Date, Quantity Sold, Stock Change, Purchase Cost per Unit, and Question Text.
+The first row remains the column header; there are no decorative title rows or
+spreadsheet formatting. Direct API requests without the option retain the existing
+technical headings for compatibility.
+
+For those four API exports, only the headings change. Exported values, column order, existing date filtering,
+permissions, saved sale prices, receipt costs, blank missing values, source keys,
+and CSV escaping remain unchanged. The guided sales importer already recognizes
+the selected readable sales headings. Database queries, schema, migration history,
+and forecast calculations are unchanged. The existing questionnaire download-URL
+assertion was updated for the query option.
+
+Source and diffs were reviewed only. No tests, typecheck, lint, build, browser
+checks, migrations, restarts, or deployment were run, as requested by the owner.
+The updated application's download behavior remains unverified at runtime.
+Styled Excel output, if requested by the panel, remains a separate requirement.
+
 ### Overall forecasting on the Forecasts page - 2026-11-29
 
 The Forecasts product dropdown now defaults to **All products**, with individual product charts

@@ -21,13 +21,13 @@ export type ForecastChartType = "line" | "area" | "candlestick" | "step";
 
 export function DemandChart({
   points,
-  intervalLabel = "Prediction interval",
+  intervalLabel = "Estimated sales range",
   scale = 1,
   showModels = true,
   method = "ensemble",
   chartType = "line",
   predictedLabel,
-  emptyMessage = "No forecast series for this product yet.",
+  emptyMessage = "No forecast is available for this product yet.",
 }: {
   points: ForecastPoint[];
   intervalLabel?: string;
@@ -78,16 +78,16 @@ export function DemandChart({
       ? [
           {
             key: "predicted" as const,
-            name: predictedLabel ?? `Predicted (${modelLabel(method === "rule" ? "ma" : method)})`,
+            name: predictedLabel ?? `Estimated sales (${modelLabel(method === "rule" ? "ma" : method)})`,
             color: chartColors.ensemble,
             width: 2.25,
           },
         ]
       : []),
-    { key: "actual", name: "Actual", color: chartColors.actual, width: 2 },
+    { key: "actual", name: "Recorded sales", color: chartColors.actual, width: 2 },
     ...(showModels
       ? [
-          { key: "ensemble" as const, name: "Ensemble", color: chartColors.ensemble, width: 2.25 },
+          { key: "ensemble" as const, name: "Combined methods (Ensemble)", color: chartColors.ensemble, width: 2.25 },
           { key: "xgb" as const, name: "XGBoost", color: chartColors.xgb, width: 1.5 },
           {
             key: "ma" as const,
@@ -256,9 +256,9 @@ export function DemandChart({
       </ul>
       {chartType === "candlestick" && (
         <p className="mt-3 text-xs text-muted">
-          Candle bodies compare actual sales with the chosen forecast. Whiskers show the saved
-          estimated range when available. Future dates show forecast markers until actual sales are
-          available.
+          Each box shows the difference between recorded sales and the chosen estimate. The thin
+          vertical line shows the estimated range when available. Future dates show only the
+          estimate until sales are recorded.
         </p>
       )}
     </div>

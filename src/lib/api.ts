@@ -13,6 +13,7 @@ import type {
   StockMovementInput,
 } from "@/lib/types";
 import { toApiSettings, type ApiSettings } from "@/lib/settings";
+import { inputErrorMessage, userMessage } from "@/lib/user-messages";
 import type { ForecastSchedule } from "@/lib/forecast-schedule";
 import type {
   SurveyQuestionnaire,
@@ -335,6 +336,7 @@ export const api = {
     dateRange?: { from?: string; to?: string },
   ) => {
     const params = new URLSearchParams();
+    params.set("readable", "true");
     if (dateRange?.from) params.set("fromDate", dateRange.from);
     if (dateRange?.to) params.set("toDate", dateRange.to);
     const query = params.toString();
@@ -390,7 +392,8 @@ export const api = {
     }),
   surveySummary: (businessId: string) =>
     request<SurveySummary>(`/businesses/${businessId}/survey/summary`),
-  surveyExportUrl: (businessId: string) => `${API_URL}/businesses/${businessId}/survey/export.csv`,
+  surveyExportUrl: (businessId: string) =>
+    `${API_URL}/businesses/${businessId}/survey/export.csv?readable=true`,
 };
 
 async function request<T>(
@@ -412,6 +415,13 @@ async function request<T>(
     credentials: "include",
     body:
       options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+  }).catch((error: unknown) => {
+    if (!(error instanceof TypeError)) throw error;
+    throw new ApiError(
+      0,
+      "connection_failed",
+      "StockCast did not receive a response. Check your connection. If you were saving an entry, check the saved records before entering it again.",
+    );
   });
   const payload = (await response.json().catch(() => null)) as
     Envelope<T> | { detail?: unknown; error?: { code?: string; message?: string } } | null;
@@ -427,17 +437,16 @@ async function request<T>(
         ? detail
         : Array.isArray(detail)
           ? detail
-              .map(
-                (item: { loc?: string[]; msg?: string }) =>
-                  `${item.loc?.slice(1).join(".") ?? "Input"}: ${item.msg ?? "Invalid value"}`,
-              )
+              .map(inputErrorMessage)
               .join("; ")
           : undefined);
     const code = failure?.error?.code;
     throw new ApiError(
       response.status,
       code ?? "request_failed",
-      message ?? `Request failed (${response.status})`,
+      message
+        ? userMessage(message)
+        : `StockCast could not complete this request (error ${response.status}). Try again shortly.`,
     );
   }
   return (payload as Envelope<T>).data;

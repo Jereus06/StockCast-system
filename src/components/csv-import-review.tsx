@@ -9,6 +9,7 @@ import {
   CSV_IMPORT_FIELDS,
   CSV_INVENTORY_FIXED_FIELDS,
   CSV_NUMBER_FORMATS,
+  csvIssueFieldLabel,
   type CsvImportOptions,
 } from "@/lib/guided-csv";
 import type { CsvPreparationSummary, CsvImportKind } from "@/lib/csv-preparation";
@@ -58,12 +59,12 @@ function ProductMatchControl({
   return (
     <div className="grid gap-2">
       <label className="grid gap-1 text-sm">
-        Find catalog product for {source}
+        Find the saved product for {source}
         <Input
-          aria-label={`Find catalog product for ${source}`}
+          aria-label={`Find the saved product for ${source}`}
           value={query}
           disabled={disabled}
-          placeholder="Search SKU, product, brand, model, or variant"
+          placeholder="Search product code, name, brand, model, or size"
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
@@ -281,13 +282,13 @@ export function CsvImportReview({
                 >
                   <option value="">
                     {kind === "inventory" && !["sku", "stock"].includes(field.key)
-                      ? "Keep saved details (existing SKUs)"
+                      ? "Keep saved details (existing products)"
                       : field.required
-                        ? "Choose a source column"
+                        ? "Choose a column from your file"
                         : "Do not use a column"}
                   </option>
                   {kind === "inventory" && CSV_INVENTORY_FIXED_FIELDS.includes(field.key) && (
-                    <option value="fixed">Enter a verified value for every row</option>
+                    <option value="fixed">Use one checked value for every row</option>
                   )}
                   {guide.columns.map((column, index) => (
                     <option key={guide.columnIndices[index]} value={guide.columnIndices[index]}>
@@ -297,10 +298,10 @@ export function CsvImportReview({
                 </Select>
                 {Object.hasOwn(options.constants ?? {}, field.key) && (
                   <Input
-                    aria-label={`Verified value for ${field.label}`}
+                    aria-label={`Checked value for ${field.label}`}
                     value={options.constants?.[field.key] ?? ""}
                     disabled={locked || cancelled}
-                    placeholder="Enter the verified shared value"
+                    placeholder="Enter a value that is correct for every row"
                     onChange={(event) =>
                       onOptions({
                         ...options,
@@ -316,7 +317,7 @@ export function CsvImportReview({
             ))}
           </div>
           <p className="text-xs text-muted">
-            Shown unused source columns:{" "}
+            Visible columns that will not be used:{" "}
             {guide.columns
               .filter(
                 (_column, index) =>
@@ -327,9 +328,9 @@ export function CsvImportReview({
             {guide.sourceColumnCount > guide.columns.length &&
               ` Column choices show the first ${CSV_COLUMN_PREVIEW_LIMIT} source columns and any detected or selected columns from this ${guide.sourceColumnCount.toLocaleString()}-column file. Extra columns are ignored automatically.`}
             {kind === "inventory" &&
-              " Existing SKUs keep saved product details unless detail updates are enabled. New SKUs require all product details (*). A verified shared value can supply Category, Unit, Lead Time, Safety Stock, or Unit Cost when it applies to every new product."}
+              " Existing products keep their saved details unless you turn on detail updates. New products need every required detail (*). You can enter one shared category, counting unit, delivery wait, extra stock quantity, or purchase cost only if it is correct for every new product."}
             {kind === "sales" &&
-              " Map a Source Record Key only when it identifies one sale line; a receipt number alone may repeat. Changing the product column, separator, or header choice clears manual product matches for a fresh review."}
+              " Choose a Sale line ID (Source Record Key) only if it identifies one sale line. A receipt can contain several lines, so its number alone may not be enough. Changing the product column, separator, or column-name setting clears your product matches so you can review them again."}
           </p>
           {guide.unresolvedProducts.length > 0 && (
             <div className="grid gap-3" aria-label="Resolve sales products">
@@ -337,14 +338,14 @@ export function CsvImportReview({
               <p className="text-xs text-muted">
                 Choose the existing product with the same counting unit. If it is missing, add it in
                 Products first, then return to the import. Matches apply to every row with that
-                exact source identifier. No products or unit conversions are created automatically.
+                exact name or code from your file. The import will not add products or convert counting units automatically.
                 {guide.unresolvedProductCount > guide.unresolvedProducts.length &&
-                  ` Showing the first ${guide.unresolvedProducts.length} of ${guide.unresolvedProductCount} unresolved identifiers; more appear after these are resolved.`}
+                  ` Showing the first ${guide.unresolvedProducts.length} of ${guide.unresolvedProductCount} names or codes that need a match; more appear after you match these.`}
               </p>
               <PaginatedList
                 items={guide.unresolvedProducts}
                 resetKey={JSON.stringify([kind, options.mapping])}
-                itemLabel="available identifiers"
+                itemLabel="names or codes to match"
               >
                 {(pageItems) => (
                   <div
@@ -390,7 +391,7 @@ export function CsvImportReview({
                 <Input
                   value={matchSearch}
                   disabled={locked || cancelled}
-                  placeholder="Search source identifier, SKU, or product name"
+                  placeholder="Search a name or code from your file"
                   onChange={(event) => {
                     setMatchSearch(event.target.value);
                     setMatchPage(0);
@@ -455,11 +456,11 @@ export function CsvImportReview({
       <p className="font-medium">Import preview</p>
       <p className="text-sm" aria-live="polite">
         {guide.configurationErrors.length
-          ? "The required information could not be found. Import details are available below."
+          ? "Some required information is missing. Open Problems to fix below."
           : guide.invalidRowCount
-            ? `${guide.validRowCount.toLocaleString()} complete records found; ${guide.invalidRowCount.toLocaleString()} records need readable required information before import.`
+            ? `${guide.validRowCount.toLocaleString()} records passed the check; ${guide.invalidRowCount.toLocaleString()} records need corrections before you can import this file.`
             : `${guide.validRowCount.toLocaleString()} records ready to import.`}
-        {preparing && " These counts will update when preparation finishes."}
+        {preparing && " These counts will update when the file check finishes."}
       </p>
       {guide.convertedPreview.length > 0 && (
         <PaginatedList
@@ -510,7 +511,7 @@ export function CsvImportReview({
       </p>
       {(guide.configurationErrors.length > 0 || guide.issueCount > 0) && (
         <details className="rounded-lg border border-border p-3">
-          <summary className="cursor-pointer text-sm font-medium">Import details</summary>
+          <summary className="cursor-pointer text-sm font-medium">Problems to fix</summary>
           <div className="mt-3 grid gap-3">
             {guide.configurationErrors.length > 0 && (
               <ul className="list-disc pl-5 text-sm text-muted">
@@ -534,7 +535,7 @@ export function CsvImportReview({
                       <table className="w-full text-left text-xs" aria-label="CSV row errors">
                         <thead>
                           <tr>
-                            {["Record / line", "Field", "Original value", "Problem"].map((name) => (
+                            {["CSV record / file line", "Field with problem", "Original value", "Problem"].map((name) => (
                               <th key={name} className="px-2 py-1">
                                 {name}
                               </th>
@@ -547,7 +548,7 @@ export function CsvImportReview({
                               <td className="px-2 py-1">
                                 {issue.record} / {issue.line}
                               </td>
-                              <td className="px-2 py-1">{issue.field}</td>
+                              <td className="px-2 py-1">{csvIssueFieldLabel(issue.field)}</td>
                               <td className="max-w-xs break-words whitespace-pre-wrap px-2 py-1">
                                 {issue.value}
                               </td>

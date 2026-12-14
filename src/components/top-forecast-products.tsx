@@ -30,7 +30,9 @@ export function TopForecastProducts({
     <Card role="region" aria-label="Top products for XGBoost">
       <CardHeader>
         <CardTitle>Top products for XGBoost</CardTitle>
-        <CardDescription>Up to {num(limit)} products selected by past sales.</CardDescription>
+        <CardDescription>
+          Up to {num(limit)} products selected by past sales for XGBoost, the method that learns sales patterns.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {!scope ? (
@@ -86,7 +88,7 @@ export function TopForecastProducts({
                             Expected daily sales
                           </th>
                           <th scope="col" className="px-4 py-3 text-center font-medium">
-                            Confidence
+                            Forecast reliability
                           </th>
                         </tr>
                       </thead>
@@ -131,7 +133,8 @@ export function TopForecastProducts({
             )}
             {scope.products.length < scope.limit && (
               <p className="text-sm text-muted">
-                Products need enough sales history for XGBoost. Others can use Moving Average.
+                Products need enough sales history for XGBoost. Others can use Moving Average, a
+                basic estimate from recent average sales.
               </p>
             )}
           </>

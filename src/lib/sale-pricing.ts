@@ -13,7 +13,7 @@ export function salePricing(
     !Number.isSafeInteger(Math.round(qty * 1000))
   )
     throw new Error(
-      "Quantity must be nonnegative and exactly representable with at most three decimal places.",
+      "Enter a quantity of zero or more with up to three decimal places. The number must be small enough to save without rounding.",
     );
   if (sellingPrice == null) {
     if (salesAmount != null) throw new Error("Sales amount requires the actual selling price.");
@@ -24,12 +24,12 @@ export function salePricing(
     sellingPrice < 0 ||
     Number(sellingPrice.toFixed(4)) !== sellingPrice
   )
-    throw new Error("Selling price must be nonnegative with at most four decimal places.");
+    throw new Error("Enter a selling price of zero or more with up to four decimal places.");
   if (!Number.isSafeInteger(Math.round(sellingPrice * 10000)))
-    throw new Error("Selling price is too large to transfer exactly.");
+    throw new Error("This selling price is too large to save without rounding. Check the amount.");
   const scaled = BigInt(Math.round(qty * 1000)) * BigInt(Math.round(sellingPrice * 10000));
   if (scaled > BigInt(Number.MAX_SAFE_INTEGER))
-    throw new Error("Sales amount is too large to transfer exactly; it has not been rounded.");
+    throw new Error("This sales amount is too large to save without rounding. Check the quantity and price.");
   const amount = Number(scaled) / 1e7;
   if (salesAmount != null && (!Number.isFinite(salesAmount) || salesAmount !== amount))
     throw new Error("Sales amount must equal quantity times actual selling price.");

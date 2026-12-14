@@ -78,7 +78,7 @@ test("unknown named identities never fall back to an unrelated catalog-looking r
   const result = await prepareCsv(request(text));
   assert.equal(result.data, null);
   assert.equal(result.summary.guided.options.mapping.product, null);
-  assert.match(result.summary.error, /unambiguous Product/);
+  assert.match(result.summary.error, /Choose one column that identifies the product/);
   const options = {
     ...result.summary.guided.options,
     mapping: { ...result.summary.guided.options.mapping, product: 4 },
@@ -345,18 +345,18 @@ test("conflicting repeated headers block whole-file preparation while agreeing d
   for (const [kind, text, field] of [
     ["sales", "Date,SKU,Quantity,Quantity\n2026-10-05,000123,1,2", "Quantity"],
     ["sales", "Date,Date,SKU,Quantity\n2026-10-05,bad,000123,1", "Date"],
-    ["sales", "Date,SKU,SKU,Quantity\n2026-10-05,000123,UNKNOWN,1", "Product / SKU"],
+    ["sales", "Date,SKU,SKU,Quantity\n2026-10-05,000123,UNKNOWN,1", "Product name or code (SKU)"],
     [
       "sales",
       "Date,Product,SKU,SKU,Quantity\n2026-10-05,Synthetic Rice,000123,UNKNOWN,1",
-      "Product / SKU",
+      "Product name or code (SKU)",
     ],
     ["sales", "Date,SKU,Quantity,Qty\n2026-10-05,000123,1,2", "Quantity"],
     ["sales", "Date,SKU,Units Sold,Quantity Sold\n2026-10-05,000123,1,2", "Quantity"],
-    ["inventory", "SKU,On Hand,On Hand\n000123,1,2", "On Hand"],
-    ["inventory", "SKU,On Hand,Current Stock\n000123,1,2", "On Hand"],
-    ["inventory", "SKU,On Hand,Stock Count\n000123,1,2", "On Hand"],
-    ["inventory", "SKU,On Hand,Unit Cost,Unit Cost\nNEW,1,40,50", "Unit Cost"],
+    ["inventory", "SKU,On Hand,On Hand\n000123,1,2", "Current stock quantity"],
+    ["inventory", "SKU,On Hand,Current Stock\n000123,1,2", "Current stock quantity"],
+    ["inventory", "SKU,On Hand,Stock Count\n000123,1,2", "Current stock quantity"],
+    ["inventory", "SKU,On Hand,Unit Cost,Unit Cost\nNEW,1,40,50", "Purchase cost per unit"],
     ["inventory", "SKU,On Hand,Product Name,Product Name\nNEW,1,Rice,Beans", "Product name"],
     [
       "sales",
@@ -368,7 +368,7 @@ test("conflicting repeated headers block whole-file preparation while agreeing d
     assert.equal(conflict.data, null, text);
     assert.ok(
       conflict.summary.guided.configurationErrors.some(
-        (error) => error.includes(field) && error.includes("CSV headers"),
+        (error) => error.includes(field) && error.includes("matches more than one column"),
       ),
       text,
     );
@@ -392,7 +392,7 @@ test("conflicting repeated headers block whole-file preparation while agreeing d
     ),
   );
   assert.equal(lateConflict.data, null);
-  assert.match(lateConflict.summary.error, /CSV headers/);
+  assert.match(lateConflict.summary.error, /matches more than one column/);
 });
 
 test("late file evidence selects month-first dates and mixed locale rows still block the whole import", async () => {
@@ -443,7 +443,7 @@ test("automatic identity inference blocks known contradictions despite unknown S
     );
     assert.equal(result.data, null);
     assert.equal(result.summary.guided.options.mapping.product, null);
-    assert.match(result.summary.error, /unambiguous Product \/ SKU/);
+    assert.match(result.summary.error, /Choose one column that identifies the product/);
   }
 });
 
@@ -462,7 +462,7 @@ test("automatic identity conflict checks include records beyond the converted pr
   assert.equal(result.summary.rowCount, 60);
   assert.equal(result.data, null);
   assert.equal(result.summary.guided.options.mapping.product, null);
-  assert.match(result.summary.error, /unambiguous Product \/ SKU/);
+  assert.match(result.summary.error, /Choose one column that identifies the product/);
 });
 
 test("unknown legacy SKUs still fall back to known names when every known identity agrees", async () => {
@@ -769,7 +769,7 @@ test("conflicting quantity synonyms stay invalid while explicit sold quantities 
   const text = "Date,SKU,Product Name,Quantity,Qty\n2026-10-05,000123,Synthetic Rice,1,2";
   const automatic = await prepareCsv(request(text));
   assert.equal(automatic.data, null);
-  assert.match(automatic.summary.error, /equivalent CSV headers/);
+  assert.match(automatic.summary.error, /matches more than one column/);
   assert.equal(automatic.summary.guided.options.mapping.product, 1);
   const explicitSold = await prepareCsv(request(text.replace("Qty", "Units Sold")));
   assert.equal(explicitSold.summary.error, null);
@@ -885,7 +885,7 @@ test("every field problem on every logical record is collected, with physical li
     ],
   );
   assert.equal(result.data, null); // No valid subset is silently submitted.
-  assert.match(csvIssueReport(result.issues), /"3","4","quantity"/);
+  assert.match(csvIssueReport(result.issues), /"3","4","Quantity Sold"/);
 });
 
 test("manual product resolution preserves source records and applies consistently to matching identifiers", () => {
@@ -912,7 +912,7 @@ test("manual product resolution preserves source records and applies consistentl
   assert.equal(inactive.data.rows.length, 2);
   const stale = validate(text, "sales", result.options, []);
   assert.equal(stale.data, null);
-  assert.match(stale.issues[0].message, /no longer in the catalog/);
+  assert.match(stale.issues[0].message, /no longer in Products/);
 });
 
 test("matching tiers keep ambiguities, exact matches, IDs equal to SKUs, and inactive products safe", () => {
@@ -1162,7 +1162,7 @@ test("missing inventory metadata accepts only explicitly entered verified shared
     constants: { ...options.constants, unit: "" },
   });
   assert.equal(missing.data, null);
-  assert.match(missing.configurationErrors[0], /Enter a verified value for Unit/);
+  assert.match(missing.configurationErrors[0], /Enter a value for Counting unit that you have checked/);
   const inventedStock = validate(
     "SKU,Product\nNEW-A,Synthetic A",
     "inventory",

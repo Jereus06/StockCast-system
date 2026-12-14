@@ -183,7 +183,7 @@ try {
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (error) => report.pageErrors.push(error.message));
   await page.goto(`${base}inventory`, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await page.getByRole("tab", { name: "Sales ledger", exact: true }).waitFor();
+  await page.getByRole("tab", { name: "Sales history", exact: true }).waitFor();
   product = await page.evaluate(
     async ({ owner: session, sales: records, movements: audit }) => {
       const { useAppStore } = await import("/src/lib/store.ts");
@@ -209,7 +209,7 @@ try {
     },
     { owner, sales, movements },
   );
-  await page.getByRole("tab", { name: "Sales ledger", exact: true }).click();
+  await page.getByRole("tab", { name: "Sales history", exact: true }).click();
   const rows = () => page.locator("table tbody tr");
   const dialog = () => page.getByRole("dialog");
   const bulk = () => page.getByRole("button", { name: "Delete imported sales", exact: true });

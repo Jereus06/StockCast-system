@@ -25,7 +25,7 @@ export const CSV_IMPORT_FIELDS: Record<GuidedCsvKind, CsvField[]> = {
   inventory: [
     {
       key: "sku",
-      label: "SKU",
+      label: "Product code (SKU)",
       required: true,
       aliases: [
         "sku",
@@ -64,13 +64,13 @@ export const CSV_IMPORT_FIELDS: Record<GuidedCsvKind, CsvField[]> = {
     },
     {
       key: "unit",
-      label: "Unit",
+      label: "Counting unit",
       required: true,
       aliases: ["unit", "uom", "countingunit", "unitofmeasure", "unitofmeasurement"],
     },
     {
       key: "stock",
-      label: "On Hand",
+      label: "Current stock quantity",
       required: true,
       aliases: [
         "onhand",
@@ -97,19 +97,19 @@ export const CSV_IMPORT_FIELDS: Record<GuidedCsvKind, CsvField[]> = {
     },
     {
       key: "lead",
-      label: "Lead Time",
+      label: "Delivery wait (days)",
       required: true,
       aliases: ["leadtimedays", "leadtimeindays", "leadtime"],
     },
     {
       key: "safety",
-      label: "Safety Stock",
+      label: "Extra stock to keep",
       required: true,
       aliases: ["safetystock", "safetystockquantity", "safetystockqty", "bufferstock"],
     },
     {
       key: "cost",
-      label: "Unit Cost",
+      label: "Purchase cost per unit",
       required: true,
       aliases: ["unitcost", "costperunit", "cost"],
     },
@@ -146,7 +146,7 @@ export const CSV_IMPORT_FIELDS: Record<GuidedCsvKind, CsvField[]> = {
     },
     {
       key: "product",
-      label: "Product / SKU",
+      label: "Product name or code (SKU)",
       required: true,
       aliases: [
         "product",
@@ -172,7 +172,7 @@ export const CSV_IMPORT_FIELDS: Record<GuidedCsvKind, CsvField[]> = {
     },
     {
       key: "quantity",
-      label: "Quantity",
+      label: "Quantity sold",
       required: true,
       aliases: [
         "unitssold",
@@ -189,39 +189,39 @@ export const CSV_IMPORT_FIELDS: Record<GuidedCsvKind, CsvField[]> = {
     },
     {
       key: "key",
-      label: "Source Record Key",
+      label: "Sale line ID (Source Record Key)",
       required: false,
       aliases: ["sourcerecordkey", "salelineid", "transactionlineid", "linekey"],
     },
     {
       key: "price",
-      label: "Actual Selling Price",
+      label: "Actual selling price per unit",
       required: false,
       aliases: ["sellingprice", "actualsellingprice", "saleprice", "unitprice"],
     },
     {
       key: "amount",
-      label: "Sales Amount",
+      label: "Total sale amount",
       required: false,
       aliases: ["salesamount", "amount", "revenue", "lineamount", "linetotal"],
     },
     {
       key: "unit",
-      label: "Unit (optional check)",
+      label: "Counting unit (optional check)",
       required: false,
       aliases: ["unit", "uom", "countingunit", "unitofmeasure", "unitofmeasurement"],
     },
   ],
 };
 export const CSV_DATE_FORMATS: { value: CsvDateFormat; label: string }[] = [
-  { value: "iso", label: "YYYY-MM-DD (2026-10-05)" },
+  { value: "iso", label: "Year-month-day (2026-10-05)" },
   { value: "dmy", label: "Day / month / year (05/10/2026)" },
   { value: "mdy", label: "Month / day / year (10/05/2026)" },
 ];
 export const CSV_NUMBER_FORMATS: { value: CsvNumberFormat; label: string }[] = [
-  { value: "decimal-point", label: "Decimal point, no grouping (1234.50)" },
-  { value: "comma-grouped", label: "Decimal point, comma grouping (1,234.50)" },
-  { value: "decimal-comma", label: "Decimal comma, dot grouping (1.234,50)" },
+  { value: "decimal-point", label: "Dot for decimals: 1234.50" },
+  { value: "comma-grouped", label: "Comma for thousands, dot for decimals: 1,234.50" },
+  { value: "decimal-comma", label: "Dot for thousands, comma for decimals: 1.234,50" },
 ];
 export const CSV_ISSUE_PREVIEW_LIMIT = 50;
 // Bound optional mapping choices, not the number of unused columns a report can contain.
@@ -352,7 +352,7 @@ function convertedDate(raw: string, format: CsvDateFormat): string {
     const match = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/.exec(value);
     if (!match)
       throw new Error(
-        "Use the selected date format with a four-digit year; timestamps are not sale dates.",
+        "Use the selected date format with a four-digit year. Enter the sale date without a time.",
       );
     const day = format === "dmy" ? match[1] : match[3];
     const month = format === "dmy" ? match[3] : match[1];
@@ -385,7 +385,7 @@ function convertedNumber(
         : /^\d+(?:\.\d+)?$/;
   if (!pattern.test(value))
     throw new Error(
-      "Use a nonnegative number in the selected number format; no currency signs or mixed separators.",
+      "Enter zero or a positive number using the selected number format. Leave out currency signs and use commas or dots as shown in the example.",
     );
   const canonical =
     format === "decimal-comma"
@@ -409,11 +409,11 @@ function convertedNumber(
     number.toFixed(decimals) !== `${normalizedWhole}${decimals ? `.${padded}` : ""}`
   )
     throw new Error(
-      "Number is too large to transfer exactly. Correct the value; it has not been rounded.",
+      "This number is too large to save without changing it. Check the value; it has not been rounded.",
     );
   if (positive && number <= 0) throw new Error("Sold quantity must be greater than zero.");
   if (decimals === 0 && number > 2_147_483_647)
-    throw new Error("Lead Time exceeds the supported whole-number range.");
+    throw new Error("Delivery wait is too large. Enter no more than 2,147,483,647 whole days.");
   return number;
 }
 
@@ -723,28 +723,28 @@ export function validateGuidedCsv(
     convertedHeaders:
       kind === "inventory"
         ? [
-            "SKU",
+            "Product code (SKU)",
             "Product",
             "Category",
-            "Unit",
-            "On Hand",
-            "Lead Time",
-            "Safety Stock",
-            "Unit Cost",
+            "Counting unit",
+            "Current stock quantity",
+            "Delivery wait (days)",
+            "Extra stock to keep",
+            "Purchase cost per unit",
             "Selling Price",
             "Brand",
             "Model",
             "Size / variant",
           ]
         : [
-            "Date",
-            "SKU",
+            "Sale date",
+            "Product code (SKU)",
             "Product",
-            "Quantity",
-            "Unit",
-            "Source Record Key",
-            "Actual Selling Price",
-            "Sales Amount",
+            "Quantity sold",
+            "Counting unit",
+            "Sale line ID (Source Record Key)",
+            "Actual selling price per unit",
+            "Total sale amount",
           ],
     unresolvedProducts: [],
     unresolvedProductCount: 0,
@@ -762,7 +762,7 @@ export function validateGuidedCsv(
         conflictingAliasColumns(inventoryDetail ? detailRecords : records, field)
       )
         result.configurationErrors.push(
-          `${field.label} has repeated or equivalent CSV headers with different values. Correct the file or use Adjust import.`,
+          `${field.label} matches more than one column, and their values differ. Correct the file or choose the right column in Adjust import.`,
         );
       else if (
         kind === "inventory" &&
@@ -771,16 +771,16 @@ export function validateGuidedCsv(
       ) {
         if (!options.constants?.[field.key]?.trim())
           result.configurationErrors.push(
-            `Enter a verified value for ${field.label} that applies to every row.`,
+            `Enter a value for ${field.label} that you have checked is correct for every row.`,
           );
       } else if (field.required && (kind !== "inventory" || ["sku", "stock"].includes(field.key))) {
         const messages: Record<string, string> = {
           quantity:
             "CSV needs one clear sold-quantity column, such as Quantity or Units Sold. Repeated headers must agree; amount, revenue, and cost are not sold quantities.",
           product:
-            "CSV needs an unambiguous Product / SKU column that identifies the catalog product.",
+            "Choose one column that identifies the product, using its name or product code (SKU).",
           date: "CSV needs a sale Date column, such as Date, Sale Date, or Transaction Date.",
-          sku: "CSV needs an unambiguous SKU column, such as SKU or Item Code.",
+          sku: "Choose one product-code column, such as SKU or Item Code.",
           stock:
             "CSV needs one clear stock-count column, such as On Hand or Stock. Repeated headers must agree; sales quantities are not stock counts.",
         };
@@ -788,7 +788,7 @@ export function validateGuidedCsv(
       }
     } else if (!Number.isInteger(column) || column < 0 || column >= columnCount)
       result.configurationErrors.push(
-        `The mapped ${field.label} column does not exist in this CSV. Correct the file or use Adjust import.`,
+        `The selected column for ${field.label} is missing from this CSV. Correct the file or use Adjust import.`,
       );
     else if (occupied.has(column))
       result.configurationErrors.push(
@@ -892,7 +892,7 @@ export function validateGuidedCsv(
         check(key, () => {
           if (!value(key))
             throw new Error(
-              "New SKU needs this product detail. Add it in Products first or adjust the import.",
+              "This new product needs this detail. Add it in Products first or use Adjust import.",
             );
           // Saved values are already canonical numbers, independent of the source's locale.
           return convertedNumber(
@@ -926,7 +926,7 @@ export function validateGuidedCsv(
           issue(
             "sku",
             code,
-            `Duplicate SKU in this file; first appears in CSV record ${previous}. Keep one verified stock count per SKU.`,
+            `This product code (SKU) appears more than once; it first appears in CSV record ${previous}. Keep one checked stock count per product code.`,
           );
         else inventorySkus.set(folded, record.record);
         const existing = sku.get(folded);
@@ -934,7 +934,7 @@ export function validateGuidedCsv(
           issue(
             "sku",
             code,
-            "SKU matches multiple catalog products. Correct the catalog before importing.",
+            "This product code (SKU) matches more than one saved product. Correct the product codes in Products before importing.",
           );
         else if (existing && unit && unit.toLowerCase() !== existing.unit.trim().toLowerCase())
           issue(
@@ -1005,7 +1005,7 @@ export function validateGuidedCsv(
           issue(
             "product",
             key,
-            "Matched product is no longer in the catalog. Update the match in Adjust import.",
+            "The matched product is no longer in Products. Choose another match in Adjust import.",
           );
           match = undefined;
         }
@@ -1019,9 +1019,9 @@ export function validateGuidedCsv(
             key,
             key
               ? match === null
-                ? "Product identifier matches multiple products. Use an exact SKU or product ID, or update the match in Adjust import."
-                : "Unknown product. Correct the CSV identifier, add the product in Products, or match it in Adjust import."
-              : "Product identifier is required.",
+                ? "This name or code matches more than one product. Use the exact product code (SKU) or product ID, or choose the product in Adjust import."
+                : "Product not found. Correct its name or code in the CSV, add it in Products, or choose a match in Adjust import."
+              : "Enter a product name or code.",
           );
           // Oversized malformed identifiers must be corrected in the source, never cloned into React.
           if (key && key.length <= 200) {
@@ -1050,7 +1050,7 @@ export function validateGuidedCsv(
         issue(
           "unit",
           unit,
-          `Use the matched product's counting unit${match ? ` (${short(match.unit, 50)})` : ""}. No pack/piece conversion is performed.`,
+          `Use the matched product's counting unit${match ? ` (${short(match.unit, 50)})` : ""}. Packs are not automatically converted to pieces.`,
         );
       if (sourceRecordKey) {
         const previous = sourceKeys.get(sourceRecordKey);
@@ -1109,6 +1109,30 @@ export function validateGuidedCsv(
   return result;
 }
 
+const CSV_ISSUE_FIELD_LABELS = new Map<string, string>([
+  ["sku", "Product Code (SKU)"],
+  ["name", "Product Name"],
+  ["category", "Category"],
+  ["unit", "Counting Unit"],
+  ["stock", "Current Stock Quantity"],
+  ["lead", "Delivery Wait (Days)"],
+  ["safety", "Extra Stock to Keep"],
+  ["cost", "Purchase Cost per Unit"],
+  ["price", "Selling Price"],
+  ["brand", "Brand"],
+  ["model", "Model"],
+  ["variant", "Size / Variant"],
+  ["date", "Sale Date"],
+  ["product", "Product Name or Code (SKU)"],
+  ["quantity", "Quantity Sold"],
+  ["key", "Sale Line ID (Source Record Key)"],
+  ["amount", "Sales Amount"],
+]);
+
+export function csvIssueFieldLabel(field: string): string {
+  return CSV_ISSUE_FIELD_LABELS.get(field) ?? field;
+}
+
 /** Safe spreadsheet-readable diagnostics, generated in the worker only on download. */
 export function csvIssueReport(issues: CsvImportIssue[]): string {
   const cell = (raw: string) => {
@@ -1120,11 +1144,17 @@ export function csvIssueReport(issues: CsvImportIssue[]): string {
   return (
     "\uFEFF" +
     [
-      ["CSV record", "Starting line", "Field", "Original value (max 200 characters)", "Problem"],
+      [
+        "CSV Record Number",
+        "Starting File Line",
+        "Field with Problem",
+        "Original Value (First 200 Characters)",
+        "Problem Description",
+      ],
       ...issues.map((issue) => [
         String(issue.record),
         String(issue.line),
-        issue.field,
+        csvIssueFieldLabel(issue.field),
         issue.value,
         issue.message,
       ]),

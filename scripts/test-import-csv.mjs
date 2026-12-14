@@ -114,9 +114,9 @@ test("a tab separator directive preserves quoted tabs", () => {
 });
 
 for (const [text, reason] of [
-  ['Date,Product,Quantity\n2026-09-01,"Unclosed\nname,2', /Unclosed quoted field/],
-  ['Date,Product,Quantity\n2026-09-01,Ri"ce,2', /quote inside a field/],
-  ['Date,Product,Quantity\n2026-09-01,"Rice"oops,2', /Unexpected text after a closing quote/],
+  ['Date,Product,Quantity\n2026-09-01,"Unclosed\nname,2', /no closing quotation mark/],
+  ['Date,Product,Quantity\n2026-09-01,Ri"ce,2', /quotation mark is not written correctly/],
+  ['Date,Product,Quantity\n2026-09-01,"Rice"oops,2', /Extra text follows a closing quote/],
 ]) {
   test(`malformed quoted data reports its logical record and starting line: ${reason.source}`, () => {
     assert.throws(
@@ -241,7 +241,7 @@ test("file decoding supports UTF-8 with or without BOM and UTF-16LE/BE spreadshe
 
 test("invalid or legacy-encoded file bytes get a useful decoding error", () => {
   for (const bytes of [new Uint8Array([0xe9]), new Uint8Array([0xff, 0xfe, 0x61])])
-    assert.throws(() => decodeCsvFile(bytes.buffer), /Export as UTF-8 CSV or UTF-16 Unicode text/);
+    assert.throws(() => decodeCsvFile(bytes.buffer), /Save it as CSV UTF-8/);
 });
 
 test("quoting round-trips separators, literal quotes, empty cells, and newlines", () => {
@@ -307,7 +307,7 @@ test("exact SKUs and product IDs resolve before ambiguous folded names or SKUs",
   for (const key of ["tea-a", "PRACTICE TEA", "Practice Tea"]) {
     assert.throws(
       () => parseSalesCsv(`Date,Product,Quantity\n2026-09-01,${key},2`, sameNames),
-      /CSV record 2 \(line 2\): Product .* matches multiple products. Use an unambiguous exact SKU or product ID/,
+      /CSV record 2 \(line 2\): Product .* matches more than one product. Use a product code \(SKU\) or product ID/,
     );
   }
 });
@@ -322,7 +322,7 @@ test("unique folded SKUs and names still resolve without choosing from collision
   ];
   assert.throws(
     () => parseSalesCsv("2026-09-01,shared-key,2", skuIdCollision),
-    /matches multiple products/,
+    /matches more than one product/,
   );
 });
 
@@ -331,7 +331,7 @@ test("the exact lookup counts ID/SKU equality once per product and duplicate cat
   assert.equal(parseSalesCsv("2026-09-01,SAME,2", [sameIdSku])[0].productId, "SAME");
   assert.throws(
     () => parseSalesCsv("2026-09-01,SAME,2", [sameIdSku, sameIdSku]),
-    /matches multiple products/,
+    /matches more than one product/,
   );
 });
 
@@ -355,7 +355,7 @@ test("huge malformed field and header diagnostics stay bounded while retaining r
         { ...product, name: hugeValue },
         { ...product, id: "synthetic-second", sku: "SECOND", name: hugeValue },
       ],
-      /matches multiple products/,
+      /matches more than one product/,
     ],
   ];
   for (const [text, catalog, reason] of cases) {

@@ -237,7 +237,7 @@ test("headerless inventory with SKU and Stock values retains duplicate counts fo
   assert.equal(result.summary.rowCount, 2);
   assert.equal(result.summary.ignoredRowCount, 0);
   const duplicate = result.issues.find(({ field }) => field === "sku");
-  assert.match(duplicate.message, /Duplicate SKU/);
+  assert.match(duplicate.message, /product code \(SKU\) appears more than once/);
   assert.equal(duplicate.record, 2);
   assert.equal(duplicate.line, 2);
 });
@@ -283,6 +283,6 @@ test("separator directives and malformed quoting retain the parser contract", ()
   assert.equal(forced[1].fields.length, 3);
   assert.throws(
     () => extract('Sales report\nDate,SKU,Quantity,Notes\n2026-10-05,SYN-001,2,"unclosed'),
-    /Unclosed quoted field/,
+    /no closing quotation mark/,
   );
 });
