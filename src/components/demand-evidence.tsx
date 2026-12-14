@@ -18,7 +18,6 @@ export type DemandEvidenceProps = {
   qualityWarnings?: string[];
   forecastEvidence?: ForecastEvidence;
   forecastConfidence?: ForecastConfidence;
-  compact?: boolean;
   className?: string;
 };
 
@@ -85,7 +84,6 @@ export function DemandEvidence({
   qualityWarnings,
   forecastEvidence,
   forecastConfidence,
-  compact = false,
   className = "space-y-1 text-xs text-muted",
 }: DemandEvidenceProps) {
   const reason = fallbackReason ?? forecast?.fallbackReason;
@@ -120,7 +118,7 @@ export function DemandEvidence({
       {confidenceText && <p>{confidenceText}</p>}
       {evidence && evidence.testObservations > 0 && evidence.mae !== null && (
         <p>
-          {shortenedNotice && !compact ? (
+          {shortenedNotice ? (
             `${shortenedNotice} `
           ) : (
             <>
@@ -160,29 +158,6 @@ export function DemandEvidence({
         : warning}
     </p>
   ));
-  if (compact) {
-    const hasDetails =
-      confidenceText ||
-      (evidence && evidence.testObservations > 0 && evidence.mae !== null) ||
-      hasRelativeError ||
-      hasRecordIssues;
-    return (
-      <div className={className}>
-        {notices}
-        {shortenedNotice && evidence && evidence.mae !== null && <p>{shortenedNotice}</p>}
-        {qualityNotices}
-        {hasDetails && (
-          <details>
-            <summary className="cursor-pointer font-medium text-primary">Forecast details</summary>
-            <div className="mt-2 space-y-1">
-              {measurements}
-              {recordCounts}
-            </div>
-          </details>
-        )}
-      </div>
-    );
-  }
   return (
     <div className={className}>
       {measurements}

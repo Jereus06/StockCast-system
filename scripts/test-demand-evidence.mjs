@@ -649,18 +649,37 @@ test("Restock keeps stock, order quantity, status and actions while leaving meas
   assertDeliveryEnabled(unavailable);
 });
 
-test("compact evidence without a saved error does not claim a completed accuracy check", () => {
-  const markup = renderEvidence({
-    compact: true,
-    forecastEvidence: {
-      status: "basic",
-      testObservations: 14,
-      requestedHorizonDays: 30,
-      mae: null,
-      rmse: null,
-    },
+test("Restock keeps a short warning while omitting internal forecast evidence", () => {
+  const markup = renderPage(restockRoute, {
+    rows: [
+      {
+        ...baseRow,
+        fallbackReason: "Not enough nonzero training days",
+        unknownDays: 2,
+        excludedDays: 1,
+        qualityWarnings: ["Synthetic quality warning"],
+        forecastEvidence: {
+          status: "tested",
+          testObservations: 14,
+          requestedHorizonDays: 30,
+          mae: "1.5",
+          rmse: "2",
+        },
+        forecastConfidence: {
+          level: "high",
+          policy: "past_test_wape_v1",
+          relativeError: "0.1",
+          testObservations: 14,
+          reason: "Low past error across 14 consecutive tested days.",
+        },
+      },
+    ],
   });
-  assert.doesNotMatch(markup, /Accuracy checked on|Test evidence is limited|Average error/);
+  assert.match(markup, /Check recent sales before ordering; this suggestion is less certain/);
+  assert.doesNotMatch(
+    markup,
+    /Not enough nonzero training days|Tested on|Average error|Days with missing records|Small past error|Synthetic quality warning/,
+  );
 });
 
 test("shortened historical tests show their saved count against the requested forecast horizon", () => {
